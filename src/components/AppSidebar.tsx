@@ -1,12 +1,12 @@
 import React from 'react';
 import {
+  Building2,
   ChevronsUpDown,
   FileText,
-  LayoutGrid,
-  List,
+  Megaphone,
+  MessageSquarePlus,
   Settings,
-  Timer,
-  TrendingUp,
+  Users,
 } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
@@ -126,50 +126,53 @@ export function AppSidebar({
         'bg-[#4B8DF8]/15 text-[#2563EB] dark:bg-[#6CA6FF]/20 dark:text-[#93C5FD] border-transparent',
     },
     {
-      id: 'transactions',
-      label: 'Transactions',
+      id: 'directory',
+      label: 'Directory',
       isActive: false,
-      icon: <List className="h-4 w-4" strokeWidth={1.75} />,
-      badge: '14',
+      icon: <Users className="h-4 w-4" strokeWidth={1.75} />,
+      badge: '24',
       badgeClass:
         'bg-[var(--bg-elevated)] text-[var(--text-secondary)] border-[var(--border-subtle)]',
     },
     {
-      id: 'analytics',
-      label: 'Analytics',
+      id: 'announcements',
+      label: 'Announcements',
       isActive: false,
-      icon: <TrendingUp className="h-4 w-4" strokeWidth={1.75} />,
-      badge: `+${revenueDelta}`,
+      icon: <Megaphone className="h-4 w-4" strokeWidth={1.75} />,
+      badge: '5',
       badgeClass:
         'bg-[#16A34A]/12 text-[#15803D] dark:bg-[#22C55E]/15 dark:text-[#4ADE80] border-transparent',
     },
     {
-      id: 'invoices',
-      label: 'Invoices',
+      id: 'documents',
+      label: 'Documents',
       isActive: false,
       icon: <FileText className="h-4 w-4" strokeWidth={1.75} />,
-      badge:
-        actionableInvoicesCount > 0 ? String(actionableInvoicesCount) : undefined,
+      badge: '18',
       badgeClass:
         'bg-[#F97316]/15 text-[#C2410C] dark:bg-[#F97316]/20 dark:text-[#FDBA74] border-transparent',
     },
     {
-      id: 'schedule',
-      label: 'Schedule',
+      id: 'departments',
+      label: 'Departments',
       isActive: false,
-      icon: <Timer className="h-4 w-4" strokeWidth={1.75} />,
-      badge: 'Jan',
+      icon: <Building2 className="h-4 w-4" strokeWidth={1.75} />,
+      badge: '6',
       badgeClass:
         'bg-[var(--bg-elevated)] text-[var(--text-secondary)] border-[var(--border-subtle)]',
     },
   ];
 
-  const systemItems = [
+  const systemItems: Array<{
+    id: string;
+    label: string;
+    icon: React.ReactNode;
+    badge?: string;
+  }> = [
     {
-      id: 'modules',
-      label: 'Modules',
-      icon: <LayoutGrid className="h-4 w-4" strokeWidth={1.75} />,
-      badge: '6',
+      id: 'feedback',
+      label: 'Feedback',
+      icon: <MessageSquarePlus className="h-4 w-4" strokeWidth={1.75} />,
     },
     {
       id: 'settings',
@@ -185,10 +188,10 @@ export function AppSidebar({
           <BrandMark />
           <div className="flex min-w-0 flex-1 flex-col group-data-[collapsible=icon]:hidden">
             <span className="font-display text-sm font-semibold tracking-tight text-sidebar-foreground truncate">
-              FinSight
+              TeamBoard
             </span>
             <span className="text-[11px] text-muted-foreground truncate">
-              Finance Suite
+              Internal Hub
             </span>
           </div>
           <Badge

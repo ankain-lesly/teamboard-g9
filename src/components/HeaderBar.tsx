@@ -73,7 +73,7 @@ export function HeaderBar({
                 href="#overview"
                 className="text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
               >
-                FinSight
+                TeamBoard
               </BreadcrumbLink>
             </BreadcrumbItem>
             <BreadcrumbSeparator className="hidden sm:inline-flex text-[var(--text-muted)]" />

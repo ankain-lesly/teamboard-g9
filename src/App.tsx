@@ -126,7 +126,7 @@ export default function App() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = 'finsight-overview-summary.csv';
+    link.download = 'teamboard-overview-summary.csv';
     link.click();
     URL.revokeObjectURL(url);
   }
