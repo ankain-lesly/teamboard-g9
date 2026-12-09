@@ -1,0 +1,330 @@
+import React from 'react';
+import {
+  ChevronsUpDown,
+  FileText,
+  LayoutGrid,
+  List,
+  Settings,
+  Timer,
+  TrendingUp,
+} from 'lucide-react';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Badge } from '@/components/ui/badge';
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { ProfileMenuContent } from './ProfileMenuContent';
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarFooter,
+  SidebarGroup,
+  SidebarGroupContent,
+  SidebarGroupLabel,
+  SidebarHeader,
+  SidebarMenu,
+  SidebarMenuBadge,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarRail,
+  SidebarSeparator,
+  useSidebar,
+} from '@/components/ui/sidebar';
+import { USER_PROFILE } from '../data/dashboardData';
+import { ThemeMode } from '../types/dashboard';
+
+interface AppSidebarProps {
+  actionableInvoicesCount: number;
+  revenueDelta: string;
+  theme: ThemeMode;
+  onToggleTheme: () => void;
+  onOpenSearch: () => void;
+  onExportSummary: () => void;
+}
+
+function BrandMark() {
+  return (
+    <svg
+      width="28"
+      height="28"
+      viewBox="0 0 32 32"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      aria-hidden="true"
+      className="shrink-0"
+    >
+      <circle
+        cx="16"
+        cy="16"
+        r="15"
+        className="fill-[#222226] dark:fill-[#26262B] stroke-black/10 dark:stroke-white/10"
+        strokeWidth="1"
+      />
+      <path
+        d="M8.5 10.2L15.1 16L8.5 21.8V10.2Z"
+        className="fill-[#52525B] dark:fill-[#686870]"
+      />
+      <path
+        d="M23.5 10.2L16.9 16L23.5 21.8V10.2Z"
+        className="fill-[#111318] dark:fill-[#F5F5F7]"
+      />
+    </svg>
+  );
+}
+
+function HomeDoorIcon({ active }: { active?: boolean }) {
+  return (
+    <svg
+      width="18"
+      height="18"
+      viewBox="0 0 24 24"
+      fill="none"
+      aria-hidden="true"
+      className="shrink-0"
+    >
+      <path
+        d="M4 10.5L12 4L20 10.5V19C20 19.8284 19.3284 20.5 18.5 20.5H5.5C4.67157 20.5 4 19.8284 4 19V10.5Z"
+        className={
+          active
+            ? 'fill-white dark:fill-[#111215]'
+            : 'stroke-current fill-none'
+        }
+        strokeWidth="1.8"
+        strokeLinejoin="round"
+      />
+      <rect
+        x="10.5"
+        y="12.5"
+        width="3"
+        height="5"
+        rx="1.5"
+        className={active ? 'fill-[#111215] dark:fill-white' : 'fill-current'}
+      />
+    </svg>
+  );
+}
+
+export function AppSidebar({
+  actionableInvoicesCount,
+  revenueDelta,
+  theme,
+  onToggleTheme,
+  onOpenSearch,
+  onExportSummary,
+}: AppSidebarProps) {
+  const { isMobile, setOpenMobile } = useSidebar();
+
+  const workspaceItems = [
+    {
+      id: 'overview',
+      label: 'Overview',
+      isActive: true,
+      icon: <HomeDoorIcon active />,
+      badge: 'Active',
+      badgeClass:
+        'bg-[#4B8DF8]/15 text-[#2563EB] dark:bg-[#6CA6FF]/20 dark:text-[#93C5FD] border-transparent',
+    },
+    {
+      id: 'transactions',
+      label: 'Transactions',
+      isActive: false,
+      icon: <List className="h-4 w-4" strokeWidth={1.75} />,
+      badge: '14',
+      badgeClass:
+        'bg-[var(--bg-elevated)] text-[var(--text-secondary)] border-[var(--border-subtle)]',
+    },
+    {
+      id: 'analytics',
+      label: 'Analytics',
+      isActive: false,
+      icon: <TrendingUp className="h-4 w-4" strokeWidth={1.75} />,
+      badge: `+${revenueDelta}`,
+      badgeClass:
+        'bg-[#16A34A]/12 text-[#15803D] dark:bg-[#22C55E]/15 dark:text-[#4ADE80] border-transparent',
+    },
+    {
+      id: 'invoices',
+      label: 'Invoices',
+      isActive: false,
+      icon: <FileText className="h-4 w-4" strokeWidth={1.75} />,
+      badge:
+        actionableInvoicesCount > 0 ? String(actionableInvoicesCount) : undefined,
+      badgeClass:
+        'bg-[#F97316]/15 text-[#C2410C] dark:bg-[#F97316]/20 dark:text-[#FDBA74] border-transparent',
+    },
+    {
+      id: 'schedule',
+      label: 'Schedule',
+      isActive: false,
+      icon: <Timer className="h-4 w-4" strokeWidth={1.75} />,
+      badge: 'Jan',
+      badgeClass:
+        'bg-[var(--bg-elevated)] text-[var(--text-secondary)] border-[var(--border-subtle)]',
+    },
+  ];
+
+  const systemItems = [
+    {
+      id: 'modules',
+      label: 'Modules',
+      icon: <LayoutGrid className="h-4 w-4" strokeWidth={1.75} />,
+      badge: '6',
+    },
+    {
+      id: 'settings',
+      label: 'Settings',
+      icon: <Settings className="h-4 w-4" strokeWidth={1.75} />,
+    },
+  ];
+
+  return (
+    <Sidebar variant="inset" collapsible="icon">
+      <SidebarHeader className="px-3 pt-4 pb-2">
+        <div className="flex items-center gap-2.5 overflow-hidden px-1 py-1">
+          <BrandMark />
+          <div className="flex min-w-0 flex-1 flex-col group-data-[collapsible=icon]:hidden">
+            <span className="font-display text-sm font-semibold tracking-tight text-sidebar-foreground truncate">
+              FinSight
+            </span>
+            <span className="text-[11px] text-muted-foreground truncate">
+              Finance Suite
+            </span>
+          </div>
+          <Badge
+            variant="outline"
+            className="ml-auto h-5 px-1.5 text-[10px] font-medium group-data-[collapsible=icon]:hidden"
+          >
+            Pro
+          </Badge>
+        </div>
+      </SidebarHeader>
+
+      <SidebarSeparator />
+
+      <SidebarContent className="px-1.5 py-2">
+        <SidebarGroup>
+          <SidebarGroupLabel className="text-[11px] font-medium tracking-wide text-muted-foreground">
+            Workspace
+          </SidebarGroupLabel>
+          <SidebarGroupContent>
+            <SidebarMenu className="gap-1">
+              {workspaceItems.map((item) => (
+                <SidebarMenuItem key={item.id}>
+                  <SidebarMenuButton
+                    isActive={item.isActive}
+                    tooltip={item.label}
+                    aria-current={item.isActive ? 'page' : undefined}
+                    className={`h-9 rounded-xl px-2.5 transition-colors ${
+                      item.isActive
+                        ? 'bg-[#111318] text-white hover:bg-[#111318]/90 hover:text-white dark:bg-white dark:text-[#111215] dark:hover:bg-white/95 dark:hover:text-[#111215] font-medium shadow-xs'
+                        : 'text-[var(--text-secondary)] hover:bg-sidebar-accent hover:text-sidebar-foreground'
+                    }`}
+                  >
+                    {item.icon}
+                    <span>{item.label}</span>
+                  </SidebarMenuButton>
+                  {item.badge && (
+                    <SidebarMenuBadge className="right-2">
+                      <span
+                        className={`inline-flex items-center rounded-full border px-1.5 py-0.5 text-[10px] font-semibold tabular-nums leading-none ${item.badgeClass}`}
+                      >
+                        {item.badge}
+                      </span>
+                    </SidebarMenuBadge>
+                  )}
+                </SidebarMenuItem>
+              ))}
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
+
+        <SidebarSeparator className="my-1" />
+
+        <SidebarGroup>
+          <SidebarGroupLabel className="text-[11px] font-medium tracking-wide text-muted-foreground">
+            System
+          </SidebarGroupLabel>
+          <SidebarGroupContent>
+            <SidebarMenu className="gap-1">
+              {systemItems.map((item) => (
+                <SidebarMenuItem key={item.id}>
+                  <SidebarMenuButton
+                    tooltip={item.label}
+                    className="h-9 rounded-xl px-2.5 text-[var(--text-secondary)] hover:bg-sidebar-accent hover:text-sidebar-foreground"
+                  >
+                    {item.icon}
+                    <span>{item.label}</span>
+                  </SidebarMenuButton>
+                  {item.badge && (
+                    <SidebarMenuBadge className="right-2">
+                      <span className="inline-flex items-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--text-secondary)] tabular-nums leading-none">
+                        {item.badge}
+                      </span>
+                    </SidebarMenuBadge>
+                  )}
+                </SidebarMenuItem>
+              ))}
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
+      </SidebarContent>
+
+      <SidebarSeparator />
+
+      {/* Sidebar Bottom Profile Dropdown (Theme, Export, Search, Sign Out) */}
+      <SidebarFooter className="p-2">
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={
+                  <SidebarMenuButton
+                    size="lg"
+                    tooltip={USER_PROFILE.name}
+                    className="h-12 rounded-xl px-2 hover:bg-sidebar-accent data-open:bg-sidebar-accent"
+                  />
+                }
+              >
+                <Avatar className="h-8 w-8 rounded-full shrink-0">
+                  <AvatarImage
+                    src={USER_PROFILE.avatarUrl}
+                    alt={USER_PROFILE.name}
+                    referrerPolicy="no-referrer"
+                  />
+                  <AvatarFallback className="bg-[var(--accent-blue)] text-xs font-semibold text-white">
+                    EP
+                  </AvatarFallback>
+                </Avatar>
+                <div className="grid flex-1 text-left leading-tight group-data-[collapsible=icon]:hidden">
+                  <span className="truncate text-xs font-semibold text-sidebar-foreground">
+                    {USER_PROFILE.name}
+                  </span>
+                  <span className="truncate text-[11px] text-muted-foreground">
+                    {USER_PROFILE.email}
+                  </span>
+                </div>
+                <ChevronsUpDown className="ml-auto h-4 w-4 text-muted-foreground group-data-[collapsible=icon]:hidden" />
+              </DropdownMenuTrigger>
+
+              <ProfileMenuContent
+                theme={theme}
+                onToggleTheme={onToggleTheme}
+                onOpenSearch={() => {
+                  if (isMobile) setOpenMobile(false);
+                  onOpenSearch();
+                }}
+                onExportSummary={onExportSummary}
+                side={isMobile ? 'top' : 'right'}
+                align="end"
+                sideOffset={8}
+              />
+            </DropdownMenu>
+          </SidebarMenuItem>
+        </SidebarMenu>
+      </SidebarFooter>
+
+      <SidebarRail />
+    </Sidebar>
+  );
+}
