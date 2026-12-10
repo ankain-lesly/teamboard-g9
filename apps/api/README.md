@@ -1,71 +1,67 @@
-# TeamBoard Backend (Laravel)
+# TeamBoard API (`apps/api`)
 
-This is the backend API for the TeamBoard application, built with Laravel.
+RESTful backend API for TeamBoard built with **Laravel 13**, **PHP 8.4+**, **Laravel Sanctum**, and **PostgreSQL**.
 
-## Project Structure
+## Architecture & Conventions
 
-- **API Version:** V1
-- **Base Namespace:** `App\Http\Controllers\Api\V1`
-- **Authentication:** Laravel Sanctum
+- **API Prefix:** `/api/v1` (configured in `bootstrap/app.php`)
+- **Primary & Foreign Keys:** **ULIDs** (`HasUlids`, `$table->ulid('id')->primary()`, `foreignUlid()`, `ulidMorphs('tokenable')`) across all domain models and Sanctum tokens.
+- **Database:** PostgreSQL (`pgsql`) in development/production; SQLite `:memory:` for PHPUnit tests (`phpunit.xml`).
+- **Authentication:** Laravel Sanctum Bearer tokens with `is_active` account enforcement on login.
+- **Validation & Serialization:** FormRequests in `app/Http/Requests/Api/V1/`, API Resources in `app/Http/Resources/Api/V1/`, and `App\Http\Responses\ApiResponse` for auth/dashboard/error envelopes.
 
-## TeamBoard Implementation Guide
+## Domain Models
 
-The new application should follow the data model defined in `.code/schema.prisma` and the RBAC rules in `docs/rbac.md`.
+- `User` (`id` ULID, `username`, `email`, `password`, `role` via `App\Enums\UserRole`, `is_active`)
+- `Department` (`name`, `description`)
+- `EmployeeProfile` (`user_id`, `department_id`, `first_name`, `last_name`, `job_title`, `phone`, `avatar_url`)
+- `Announcement` (`title`, `content`, `is_pinned`, `author_id`, `department_id`)
+- `DocumentCategory` (`name`)
+- `Document` (`title`, `file_name`, `file_url`, `mime_type`, `file_size`, `category_id`, `uploaded_by_id`) — metadata-only JSON (client/object storage handles binary upload).
 
-### 1. Data Models to Implement
+## RBAC & Ownership
 
-Create the following Eloquent models in `app/Models/`:
+Roles (`App\Enums\UserRole`): `admin`, `employee`, `viewer`.
 
-- **EmployeeProfile:**
-    - Relationships: `belongsTo(User)`, `belongsTo(Department)`
-    - Fields: `first_name`, `last_name`, `job_title`, `phone`, `avatar_url`, `department_id`
-- **Department:**
-    - Relationships: `hasMany(EmployeeProfile)`, `hasMany(Announcement)`
-    - Fields: `name`, `description`
-- **Announcement:**
-    - Relationships: `belongsTo(User, 'author_id')`, `belongsTo(Department)`
-    - Fields: `title`, `content`, `is_pinned`, `author_id`, `department_id`
-- **Document:**
-    - Relationships: `belongsTo(DocumentCategory, 'category_id')`, `belongsTo(User, 'uploaded_by_id')`
-    - Fields: `title`, `file_name`, `file_url`, `mime_type`, `file_size`, `category_id`, `uploaded_by_id`
-- **DocumentCategory:**
-    - Relationships: `hasMany(Document)`
-    - Fields: `name`
+- **Gates** (`app/Providers/AppServiceProvider.php`): `employee:manage`, `employee:view`, `announcement:create`, `announcement:delete_any`, `announcement:pin`, `document:upload`, `document:delete_any`.
+- **Policies**:
+  - `AnnouncementPolicy`: Admins or the announcement author can `update` / `delete`; only Admins can `pin`.
+  - `DocumentPolicy`: Admins or the uploader can `delete`.
+- **Viewers**: Read-only access to announcements, documents, departments, document categories, and dashboard stats; blocked from `/employees` and all write endpoints.
 
-### 2. Role-Based Access Control (RBAC)
+## Key Endpoints (`/api/v1`)
 
-The system uses three main roles defined in `App\Enums\UserRole`:
-- `ADMIN`: Full management of employees, announcements, and documents.
-- `EMPLOYEE`: Can view the directory, create announcements, and upload documents.
-- `VIEWER`: Read-only access to relevant sections.
+| Group | Endpoints |
+| :--- | :--- |
+| **Auth** | `POST /auth/register`, `POST /auth/admin/register`, `POST /auth/login`, `POST /auth/admin/login`, `POST /auth/forgot-password`, `POST /auth/reset-password`, `GET /auth/me`, `POST /auth/logout` |
+| **Dashboard** | `GET /dashboard/stats` |
+| **Employees** | `GET/POST /employees`, `GET/PUT/PATCH/DELETE /employees/{employee}` |
+| **Departments** | `GET/POST /departments` |
+| **Announcements** | `GET/POST /announcements`, `GET/PUT/PATCH/DELETE /announcements/{announcement}`, `PATCH /announcements/{announcement}/pin` |
+| **Documents** | `GET/POST /documents`, `GET/DELETE /documents/{document}` |
+| **Document Categories** | `GET/POST /document-categories` |
 
-Implementation should use Laravel **Gates** or **Policies** to enforce these permissions.
+## Local Development Setup
 
-### 3. API Conventions
+```bash
+cd apps/api
+composer install
+cp .env.example .env
+php artisan key:generate
+```
 
-- **Requests:** Use FormRequest classes in `app/Http/Requests/Api/V1/` for validation.
-- **Responses:** Use API Resources in `app/Http/Resources/Api/V1/` for consistent JSON output.
-- **Errors:** Use the `ApiResponse` trait for uniform error handling.
+Configure your PostgreSQL connection in `.env` (`DB_CONNECTION=pgsql`, `DB_HOST=127.0.0.1`, `DB_PORT=5432`, `DB_DATABASE=db_teamboard`, `DB_USERNAME=postgres`, `DB_PASSWORD=...`), then run:
 
-## Development Setup
+```bash
+php artisan migrate:fresh --seed
+php artisan serve --host=127.0.0.1 --port=8000
+```
 
-1. **Install Dependencies:**
-   ```bash
-   composer install
-   ```
-2. **Environment Configuration:**
-   ```bash
-   cp .env.example .env
-   php artisan key:generate
-   ```
-3. **Database Migrations:**
-   ```bash
-   php artisan migrate
-   ```
-4. **Start Dev Server:**
-   ```bash
-   php artisan serve
-   ```
+## Testing
 
-## Legacy Cleanup Note
-The `server/` directory files including specific Enums, SQL migrations, and models that are not relevant to TeamBoard. Core authentication and user management infrastructure were preserved.
+```bash
+cd apps/api
+php artisan test
+```
+
+Feature test suites cover Auth, Employees, Departments & Categories, Announcements, Documents, Dashboard stats, RBAC/ownership policies, and idempotent database seeding.

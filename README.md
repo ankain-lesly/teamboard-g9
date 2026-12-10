@@ -1,0 +1,65 @@
+# TeamBoard
+
+TeamBoard is an internal team hub monorepo for managing the employee directory, departments, company announcements, and shared documents with Role-Based Access Control (RBAC).
+
+## Repository Structure
+
+```text
+TeamBoard/
+├── apps/
+│   ├── api/          # Laravel 13 REST API (PHP 8.4+, Sanctum, PostgreSQL, ULIDs)
+│   └── web/          # React 19 + Vite + TypeScript + Tailwind CSS v4 Web UI
+├── docs/             # Architecture & RBAC specifications
+├── .agents/          # Agent rules and planning artifacts
+├── AGENTS.md         # Coding agent instructions and repo conventions
+└── README.md
+```
+
+## Quick Start
+
+### 1. Backend API (`apps/api`)
+
+Requires PHP `>= 8.4` with `pdo_pgsql` and `pgsql` extensions enabled, Composer, and PostgreSQL.
+
+```bash
+cd apps/api
+composer install
+cp .env.example .env
+php artisan key:generate
+php artisan migrate:fresh --seed
+php artisan serve --host=127.0.0.1 --port=8000
+```
+
+- Health check: `GET http://127.0.0.1:8000/up`
+- API base URL: `http://127.0.0.1:8000/api/v1`
+- Full API docs: [apps/api/README.md](apps/api/README.md)
+
+### 2. Web UI (`apps/web`)
+
+Requires Node.js or Bun.
+
+```bash
+cd apps/web
+bun install # or: npm install
+bun run dev # or: npm run dev
+```
+
+- Local dev server: `http://localhost:3000`
+- Full Web docs: [apps/web/README.md](apps/web/README.md)
+
+## Roles & Seeded Demo Accounts
+
+All seeded accounts use the password `password`:
+
+| Role | Email | Username | Access Summary |
+| :--- | :--- | :--- | :--- |
+| `admin` | `admin@teamboard.test` | `admin` | Full employee, department, category, announcement, pin, and document management |
+| `employee` | `employee@teamboard.test` | `jdoe` | View directory, create & manage own announcements/documents |
+| `employee` | `designer@teamboard.test` | `slea` | View directory, create & manage own announcements/documents |
+| `viewer` | `viewer@teamboard.test` | `viewer` | Read-only access to announcements, documents, departments, categories, and dashboard stats |
+
+## Verification
+
+- **API tests**: `cd apps/api && php artisan test`
+- **Web typecheck**: `cd apps/web && bun run lint` (or `npm run lint`)
+- **Web production build**: `cd apps/web && bun run build` (or `npm run build`)
