@@ -6,10 +6,12 @@ import {
   OverviewChartSeries,
 } from '@/lib/types';
 import {
+  getWorkspaceCategoriesSnapshot,
+  getWorkspaceDocumentsSnapshot,
+} from '../documents.api';
+import {
   mockAnnouncements,
   mockDepartments,
-  mockDocumentCategories,
-  mockDocuments,
   mockEmployees,
   simulateLatency,
 } from '../mockDb';
@@ -29,7 +31,9 @@ import {
 export function buildOverviewActivity(): OverviewActivityPayload {
   const activeEmployees = mockEmployees.filter((e) => e.user.isActive);
   const pinnedNotices = mockAnnouncements.filter((a) => a.isPinned);
-  const totalStorageBytes = mockDocuments.reduce((sum, d) => sum + d.fileSize, 0);
+  const docs = getWorkspaceDocumentsSnapshot();
+  const categories = getWorkspaceCategoriesSnapshot();
+  const totalStorageBytes = docs.reduce((sum, d) => sum + d.fileSize, 0);
   const allEvents = collectAllCalendarEvents();
 
   const activityBuckets: Array<{
@@ -122,7 +126,7 @@ export function buildOverviewActivity(): OverviewActivityPayload {
     totalFormatted: `${totalActivityCount} events`,
     totalNumeric: totalActivityCount,
     deltaPercent: `${pinnedNotices.length} pinned`,
-    comparisonText: `${mockAnnouncements.length} notices · ${mockDocuments.length} shared files`,
+    comparisonText: `${mockAnnouncements.length} notices · ${docs.length} shared files`,
     yTicks: activityScale.yTicks,
     maxScale: activityScale.maxScale,
     unitSuffix: 'events',
@@ -168,9 +172,9 @@ export function buildOverviewActivity(): OverviewActivityPayload {
     bars: deptBars,
   };
 
-  const storageBars: OverviewBarPoint[] = mockDocumentCategories.map(
+  const storageBars: OverviewBarPoint[] = categories.map(
     (cat, index) => {
-      const catDocs = mockDocuments.filter((d) => d.categoryId === cat.id);
+      const catDocs = docs.filter((d) => d.categoryId === cat.id);
       const bytes = catDocs.reduce((s, d) => s + d.fileSize, 0);
       const kbValue = Math.max(100, Math.round(bytes / 1000));
       return {
@@ -198,8 +202,8 @@ export function buildOverviewActivity(): OverviewActivityPayload {
     title: 'Document Storage',
     totalFormatted: formatStorageShort(totalStorageBytes),
     totalNumeric: Math.round(totalStorageBytes / 1000),
-    deltaPercent: `${mockDocuments.length} files`,
-    comparisonText: `Across ${mockDocumentCategories.length} shared categories`,
+    deltaPercent: `${docs.length} files`,
+    comparisonText: `Across ${categories.length} shared categories`,
     yTicks: storageScale.yTicks,
     maxScale: storageScale.maxScale,
     unitSuffix: 'KB',

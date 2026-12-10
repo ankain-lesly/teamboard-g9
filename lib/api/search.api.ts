@@ -6,10 +6,10 @@ import {
   DocumentWithRelations,
   EmployeeWithRelations,
 } from '@/lib/types';
+import { getWorkspaceDocumentsSnapshot } from './documents.api';
 import {
   mockAnnouncements,
   mockDepartments,
-  mockDocuments,
   mockEmployees,
   simulateLatency,
 } from './mockDb';
@@ -72,7 +72,7 @@ export function runGlobalSearch(rawQuery: string): GlobalSearchPayload {
     })
     .slice(0, 6);
 
-  const documents = [...mockDocuments]
+  const documents = getWorkspaceDocumentsSnapshot()
     .filter((doc) => {
       const uploader = doc.uploadedBy?.profile
         ? `${doc.uploadedBy.profile.firstName} ${doc.uploadedBy.profile.lastName}`.toLowerCase()

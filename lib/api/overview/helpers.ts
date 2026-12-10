@@ -1,8 +1,10 @@
 import { OverviewCalendarEvent, OverviewCalendarMonth } from '@/lib/types';
 import {
+  getWorkspaceCategoriesSnapshot,
+  getWorkspaceDocumentsSnapshot,
+} from '../documents.api';
+import {
   mockAnnouncements,
-  mockDocumentCategories,
-  mockDocuments,
   mockEmployees,
   mockFeedbackEntries,
 } from '../mockDb';
@@ -121,7 +123,7 @@ export function collectAllCalendarEvents(): OverviewCalendarEvent[] {
     });
   }
 
-  for (const doc of mockDocuments) {
+  for (const doc of getWorkspaceDocumentsSnapshot()) {
     const uploaderName = doc.uploadedBy?.profile
       ? `${doc.uploadedBy.profile.firstName} ${doc.uploadedBy.profile.lastName}`
       : doc.uploadedBy?.email ?? 'TeamBoard';
@@ -205,12 +207,14 @@ export function formatStorageShort(bytes: number): string {
 export function computeWorkspaceCoverageScore(): number {
   const activeEmployees = mockEmployees.filter((e) => e.user.isActive);
   const pinnedNotices = mockAnnouncements.filter((a) => a.isPinned);
+  const docs = getWorkspaceDocumentsSnapshot();
+  const categories = getWorkspaceCategoriesSnapshot();
 
   const activeRatio = activeEmployees.length / Math.max(1, mockEmployees.length);
   const pinnedCoverage = Math.min(1, pinnedNotices.length / 2);
   const docCoverage = Math.min(
     1,
-    mockDocuments.length / Math.max(1, mockDocumentCategories.length * 2)
+    docs.length / Math.max(1, categories.length * 2)
   );
   return Math.min(
     100,

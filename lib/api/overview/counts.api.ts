@@ -1,9 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
 import { ApiResponse, WorkspaceCountsPayload } from '@/lib/types';
+import { getWorkspaceDocumentsSnapshot } from '../documents.api';
 import {
   mockAnnouncements,
   mockDepartments,
-  mockDocuments,
   mockEmployees,
   mockFeedbackEntries,
   simulateLatency,
@@ -17,7 +17,7 @@ export function buildWorkspaceCounts(): WorkspaceCountsPayload {
   return {
     activeEmployeesCount: mockEmployees.filter((e) => e.user.isActive).length,
     totalAnnouncementsCount: mockAnnouncements.length,
-    totalDocumentsCount: mockDocuments.length,
+    totalDocumentsCount: getWorkspaceDocumentsSnapshot().length,
     totalDepartmentsCount: mockDepartments.length,
     openFeedbackCount: mockFeedbackEntries.length,
   };

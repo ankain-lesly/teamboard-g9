@@ -1,9 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
 import { ApiResponse, OverviewDigestPayload } from '@/lib/types';
+import { getWorkspaceDocumentsSnapshot } from '../documents.api';
 import {
   mockAnnouncements,
   mockDepartments,
-  mockDocuments,
   mockEmployees,
   mockFeedbackEntries,
   simulateLatency,
@@ -20,7 +20,8 @@ import {
 export function buildOverviewDigest(): OverviewDigestPayload {
   const activeEmployees = mockEmployees.filter((e) => e.user.isActive);
   const pinnedNotices = mockAnnouncements.filter((a) => a.isPinned);
-  const totalStorageBytes = mockDocuments.reduce((sum, d) => sum + d.fileSize, 0);
+  const docs = getWorkspaceDocumentsSnapshot();
+  const totalStorageBytes = docs.reduce((sum, d) => sum + d.fileSize, 0);
   const workspaceScore = computeWorkspaceCoverageScore();
 
   const deptCounts = mockDepartments
@@ -31,7 +32,7 @@ export function buildOverviewDigest(): OverviewDigestPayload {
     .sort((a, b) => b.count - a.count);
   const largestDept = deptCounts[0];
 
-  const shortText = `${activeEmployees.length} active teammates across ${mockDepartments.length} departments, with ${pinnedNotices.length} pinned company notices and ${mockDocuments.length} shared documents (${formatStorageShort(totalStorageBytes)}).`;
+  const shortText = `${activeEmployees.length} active teammates across ${mockDepartments.length} departments, with ${pinnedNotices.length} pinned company notices and ${docs.length} shared documents (${formatStorageShort(totalStorageBytes)}).`;
   const fullText = `${shortText} ${
     largestDept ? `${largestDept.name} is our largest team (${largestDept.count} active). ` : ''
   }Board coverage stands at ${workspaceScore}/100 with ${mockFeedbackEntries.length} open feedback items logged.`;
@@ -44,7 +45,7 @@ export function buildOverviewDigest(): OverviewDigestPayload {
       activeEmployeesCount: activeEmployees.length,
       totalEmployeesCount: mockEmployees.length,
       totalDepartmentsCount: mockDepartments.length,
-      totalDocumentsCount: mockDocuments.length,
+      totalDocumentsCount: docs.length,
       totalStorageBytes,
       feedbackCount: mockFeedbackEntries.length,
     },

@@ -15,6 +15,7 @@ export interface Document {
   title: string;
   fileName: string;
   fileUrl: string;
+  storagePath?: string | null;
   mimeType: string;
   fileSize: number;
   createdAt: string;
@@ -37,12 +38,14 @@ export interface DocumentQueryParams {
 }
 
 export interface UploadDocumentPayload {
+  id?: string;
   title: string;
   categoryId: string;
   fileName: string;
   mimeType: string;
   fileSize: number;
   fileUrl?: string;
+  storagePath?: string | null;
 }
 
 export interface CreateDocumentCategoryPayload {
