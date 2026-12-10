@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowUpRight, ChevronDown, Info } from 'lucide-react';
+import { ArrowUpRight, ChevronDown, Info, RotateCcw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -9,6 +9,7 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { Skeleton } from '@/components/ui/skeleton';
 import {
   HeadcountDonutMode,
   HeadcountDonutSeries,
@@ -19,8 +20,11 @@ import { navigateWithDrilldown } from '../utils/drilldownNavigation';
 interface HeadcountDonutCardProps {
   mode: HeadcountDonutMode;
   onModeChange: (mode: HeadcountDonutMode) => void;
-  donutByMode: Record<HeadcountDonutMode, HeadcountDonutSeries>;
+  donutByMode?: Record<HeadcountDonutMode, HeadcountDonutSeries>;
   theme: ThemeMode;
+  isLoading?: boolean;
+  isError?: boolean;
+  onRetry?: () => void;
 }
 
 const MODES: HeadcountDonutMode[] = ['By Department', 'By Role'];
@@ -63,16 +67,21 @@ export function HeadcountDonutCard({
   onModeChange,
   donutByMode,
   theme,
+  isLoading = false,
+  isError = false,
+  onRetry,
 }: HeadcountDonutCardProps) {
   const navigate = useNavigate();
-  const series = donutByMode[mode];
+  const series = donutByMode?.[mode];
   const [hoveredSliceId, setHoveredSliceId] = useState<string | null>(null);
 
-  const activeSliceId = hoveredSliceId ?? series.defaultActiveSliceId;
-  const activeSlice =
-    series.slices.find((s) => s.id === activeSliceId) ?? series.slices[0];
+  const activeSliceId = hoveredSliceId ?? series?.defaultActiveSliceId ?? '';
+  const activeSlice = series
+    ? series.slices.find((s) => s.id === activeSliceId) ?? series.slices[0]
+    : undefined;
 
   const orderedArcs = useMemo(() => {
+    if (!series) return [];
     const nonZero = series.slices.filter((s) => s.count > 0);
     const items = nonZero.length > 0 ? nonZero : series.slices;
     const gapAngle = items.length > 1 ? 15 : 0;
@@ -94,7 +103,7 @@ export function HeadcountDonutCard({
         midAngle,
       };
     });
-  }, [series.slices]);
+  }, [series]);
 
   const activeArc =
     orderedArcs.find((a) => a.id === activeSlice?.id) ?? orderedArcs[0];
@@ -109,6 +118,71 @@ export function HeadcountDonutCard({
     76,
     Math.max(4, (tooltipPoint.y / 180) * 100)
   );
+
+  if (isLoading) {
+    return (
+      <section
+        aria-label="Loading Headcount Breakdown"
+        className="flex flex-col justify-between rounded-[24px] border border-[var(--border-card)] bg-[var(--bg-card)] p-5"
+      >
+        <div>
+          <div className="flex items-center justify-between gap-2">
+            <Skeleton className="h-6 w-28 rounded-lg" />
+            <Skeleton className="h-8 w-32 rounded-full" />
+          </div>
+
+          <div className="mt-4 flex flex-col items-center gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="relative flex h-[176px] w-[176px] shrink-0 items-center justify-center">
+              <div className="h-[154px] w-[154px] rounded-full border-[18px] border-[var(--bg-elevated)] animate-pulse" />
+              <div className="absolute flex flex-col items-center gap-1">
+                <Skeleton className="h-6 w-10 rounded" />
+                <Skeleton className="h-3 w-16 rounded" />
+              </div>
+            </div>
+
+            <div className="flex w-full flex-col gap-2 sm:w-auto sm:min-w-[142px]">
+              {Array.from({ length: 5 }).map((_, idx) => (
+                <div key={idx} className="flex items-center justify-between gap-2 px-2 py-1">
+                  <div className="flex items-center gap-2">
+                    <Skeleton className="h-2 w-2 rounded-full" />
+                    <Skeleton className="h-3 w-20 rounded" />
+                  </div>
+                  <Skeleton className="h-3 w-4 rounded" />
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        <Skeleton className="mt-4 h-[52px] w-full rounded-[16px]" />
+      </section>
+    );
+  }
+
+  if (isError || !series) {
+    return (
+      <section
+        aria-label="Headcount Breakdown Error"
+        className="flex min-h-[296px] flex-col items-center justify-center gap-3 rounded-[24px] border border-[var(--border-card)] bg-[var(--bg-card)] p-5 text-center"
+      >
+        <p className="text-sm font-medium text-[var(--text-primary)]">
+          Unable to load headcount breakdown
+        </p>
+        {onRetry && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={onRetry}
+            className="rounded-full text-xs"
+          >
+            <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
+            Retry
+          </Button>
+        )}
+      </section>
+    );
+  }
 
   return (
     <section

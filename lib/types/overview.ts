@@ -92,6 +92,36 @@ export interface OverviewDigest {
   feedbackCount: number;
 }
 
+export interface WorkspaceCountsPayload {
+  activeEmployeesCount: number;
+  totalAnnouncementsCount: number;
+  totalDocumentsCount: number;
+  totalDepartmentsCount: number;
+  openFeedbackCount: number;
+}
+
+export interface OverviewActivityPayload {
+  seriesByMode: Record<OverviewChartMode, OverviewChartSeries>;
+}
+
+export interface OverviewCalendarMonthPayload {
+  month: OverviewCalendarMonth;
+  eventsByDate: Record<string, OverviewCalendarEvent[]>;
+}
+
+export interface OverviewDigestPayload {
+  digest: OverviewDigest;
+}
+
+export interface OverviewHeadcountPayload {
+  donutByMode: Record<HeadcountDonutMode, HeadcountDonutSeries>;
+}
+
+export interface OverviewNoticesPayload {
+  workspaceScore: number;
+  recentNotices: AnnouncementWithRelations[];
+}
+
 export interface OverviewAnalyticsPayload {
   seriesByMode: Record<OverviewChartMode, OverviewChartSeries>;
   calendarMonths: OverviewCalendarMonth[];

@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiResponse, FeedbackEntry, FeedbackPayload } from '@/lib/types';
 import { useSessionStore } from '@/src/stores/useSessionStore';
 import { mockFeedbackEntries, simulateLatency } from './mockDb';
+import { OVERVIEW_QUERY_KEYS, WORKSPACE_COUNTS_QUERY_KEY } from './overview';
 
 export const FEEDBACK_QUERY_KEY = ['feedback'] as const;
 
@@ -43,7 +44,10 @@ export function useSubmitFeedbackMutation() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: FEEDBACK_QUERY_KEY });
-      queryClient.invalidateQueries({ queryKey: ['overview'] });
+      queryClient.invalidateQueries({ queryKey: WORKSPACE_COUNTS_QUERY_KEY });
+      queryClient.invalidateQueries({ queryKey: OVERVIEW_QUERY_KEYS.activity });
+      queryClient.invalidateQueries({ queryKey: OVERVIEW_QUERY_KEYS.calendarRoot });
+      queryClient.invalidateQueries({ queryKey: OVERVIEW_QUERY_KEYS.digest });
     },
   });
 }

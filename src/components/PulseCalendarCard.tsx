@@ -18,20 +18,27 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet';
+import { Skeleton } from '@/components/ui/skeleton';
+import {
+  buildCalendarMonthMeta,
+  defaultSelectedDayForMonth,
+  shiftMonthKey,
+} from '@/lib/api/overview';
 import {
   CalendarEventType,
-  OverviewCalendarEvent,
-  OverviewCalendarMonth,
+  OverviewCalendarMonthPayload,
 } from '@/lib/types';
 import { navigateWithDrilldown } from '../utils/drilldownNavigation';
 
 interface PulseCalendarCardProps {
-  months: OverviewCalendarMonth[];
-  monthIndex: number;
-  onMonthIndexChange: (index: number) => void;
+  monthKey: string;
+  onMonthKeyChange: (nextMonthKey: string) => void;
   selectedDay: number;
   onSelectDay: (day: number) => void;
-  eventsByDate: Record<string, OverviewCalendarEvent[]>;
+  calendarData?: OverviewCalendarMonthPayload;
+  isLoading?: boolean;
+  isError?: boolean;
+  onRetry?: () => void;
 }
 
 const WEEKDAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
@@ -76,19 +83,20 @@ export function toCalendarDateKey(monthKey: string, day: number): string {
 }
 
 export function PulseCalendarCard({
-  months,
-  monthIndex,
-  onMonthIndexChange,
+  monthKey,
+  onMonthKeyChange,
   selectedDay,
   onSelectDay,
-  eventsByDate,
+  calendarData,
+  isLoading = false,
+  isError = false,
+  onRetry,
 }: PulseCalendarCardProps) {
   const navigate = useNavigate();
   const [detailSheetOpen, setDetailSheetOpen] = useState(false);
 
-  const month = months[monthIndex] ?? months[1] ?? months[0];
-  const canGoPrev = monthIndex > 0;
-  const canGoNext = monthIndex < months.length - 1;
+  const month = calendarData?.month ?? buildCalendarMonthMeta(monthKey);
+  const eventsByDate = calendarData?.eventsByDate ?? {};
 
   const selectedDateKey = toCalendarDateKey(month.key, selectedDay);
   const selectedDayEvents = eventsByDate[selectedDateKey] ?? [];
@@ -124,6 +132,12 @@ export function PulseCalendarCard({
     }
   );
 
+  function handleStepMonth(delta: -1 | 1) {
+    const nextMonth = shiftMonthKey(monthKey, delta);
+    onMonthKeyChange(nextMonth);
+    onSelectDay(defaultSelectedDayForMonth(nextMonth));
+  }
+
   return (
     <>
       <section
@@ -135,14 +149,9 @@ export function PulseCalendarCard({
           <div className="flex items-center justify-between gap-2">
             <button
               type="button"
-              disabled={!canGoPrev}
-              onClick={() => {
-                const nextIdx = monthIndex - 1;
-                onMonthIndexChange(nextIdx);
-                onSelectDay(months[nextIdx].defaultSelectedDay);
-              }}
+              onClick={() => handleStepMonth(-1)}
               aria-label="Previous month"
-              className="flex h-8 w-8 items-center justify-center rounded-full border border-[var(--border-card)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-40"
+              className="flex h-8 w-8 items-center justify-center rounded-full border border-[var(--border-card)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]"
             >
               <ChevronLeft className="h-4 w-4" />
             </button>
@@ -156,14 +165,9 @@ export function PulseCalendarCard({
 
             <button
               type="button"
-              disabled={!canGoNext}
-              onClick={() => {
-                const nextIdx = monthIndex + 1;
-                onMonthIndexChange(nextIdx);
-                onSelectDay(months[nextIdx].defaultSelectedDay);
-              }}
+              onClick={() => handleStepMonth(1)}
               aria-label="Next month"
-              className="flex h-8 w-8 items-center justify-center rounded-full border border-[var(--border-card)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-40"
+              className="flex h-8 w-8 items-center justify-center rounded-full border border-[var(--border-card)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]"
             >
               <ChevronRight className="h-4 w-4" />
             </button>
@@ -185,79 +189,124 @@ export function PulseCalendarCard({
           </div>
 
           {/* Calendar Grid */}
-          <div
-            role="grid"
-            aria-label={`Workspace events for ${month.label}`}
-            className="mt-1 grid grid-cols-7 gap-1.5"
-          >
-            {leadingCells.map((id) => (
-              <div
-                key={id}
-                aria-hidden="true"
-                className="diagonal-hatch aspect-square rounded-[9px] border border-[var(--border-subtle)] opacity-85"
-              />
-            ))}
-
-            {dayNumbers.map((day) => {
-              const isSelected = day === selectedDay;
-              const dateKey = toCalendarDateKey(month.key, day);
-              const dayEvents = eventsByDate[dateKey] ?? [];
-              const uniqueTypes = Array.from(
-                new Set(dayEvents.map((e) => e.type))
-              ).slice(0, 4);
-
-              return (
-                <button
+          {isLoading ? (
+            <div
+              aria-label={`Loading events for ${month.label}`}
+              className="mt-1 grid grid-cols-7 gap-1.5"
+            >
+              {leadingCells.map((id) => (
+                <div
+                  key={id}
+                  aria-hidden="true"
+                  className="diagonal-hatch aspect-square rounded-[9px] border border-[var(--border-subtle)] opacity-60"
+                />
+              ))}
+              {dayNumbers.map((day) => (
+                <Skeleton
                   key={day}
+                  className="aspect-square w-full rounded-[9px]"
+                />
+              ))}
+              {trailingCells.map((id) => (
+                <div
+                  key={id}
+                  aria-hidden="true"
+                  className="diagonal-hatch aspect-square rounded-[9px] border border-[var(--border-subtle)] opacity-60"
+                />
+              ))}
+            </div>
+          ) : isError ? (
+            <div className="mt-2 flex min-h-[196px] flex-col items-center justify-center gap-2 rounded-[16px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-4 text-center">
+              <p className="text-xs font-medium text-[var(--text-primary)]">
+                Could not load {month.label}
+              </p>
+              {onRetry && (
+                <Button
                   type="button"
-                  onClick={() => {
-                    onSelectDay(day);
-                    if (dayEvents.length > 0) {
-                      setDetailSheetOpen(true);
-                    }
-                  }}
-                  aria-label={`${month.label} day ${day}${
-                    dayEvents.length > 0
-                      ? `, ${dayEvents.length} events`
-                      : ', no events'
-                  }`}
-                  aria-pressed={isSelected}
-                  className={`relative flex aspect-square flex-col items-center justify-center rounded-[9px] border text-xs font-medium tabular-nums transition-colors duration-150 ${
-                    isSelected
-                      ? 'border-[#4B8DF8] dark:border-[#6CA6FF] bg-[#4B8DF8] dark:bg-[#6CA6FF] text-white font-semibold shadow-sm'
-                      : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-primary)] hover:border-[var(--accent-blue)]/60'
-                  }`}
+                  variant="outline"
+                  size="sm"
+                  onClick={onRetry}
+                  className="h-7 rounded-full text-xs"
                 >
-                  <span>{day}</span>
-                  {uniqueTypes.length > 0 && (
-                    <span
-                      aria-hidden="true"
-                      className="mt-0.5 flex items-center gap-[3px]"
-                    >
-                      {uniqueTypes.map((type) => (
-                        <span
-                          key={type}
-                          className={`h-1 w-1 rounded-full ${
-                            isSelected
-                              ? 'bg-white'
-                              : EVENT_TYPE_META[type].dotClass
-                          }`}
-                        />
-                      ))}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
+                  Retry
+                </Button>
+              )}
+            </div>
+          ) : (
+            <div
+              role="grid"
+              aria-label={`Workspace events for ${month.label}`}
+              className="mt-1 grid grid-cols-7 gap-1.5"
+            >
+              {leadingCells.map((id) => (
+                <div
+                  key={id}
+                  aria-hidden="true"
+                  className="diagonal-hatch aspect-square rounded-[9px] border border-[var(--border-subtle)] opacity-85"
+                />
+              ))}
 
-            {trailingCells.map((id) => (
-              <div
-                key={id}
-                aria-hidden="true"
-                className="diagonal-hatch aspect-square rounded-[9px] border border-[var(--border-subtle)] opacity-85"
-              />
-            ))}
-          </div>
+              {dayNumbers.map((day) => {
+                const isSelected = day === selectedDay;
+                const dateKey = toCalendarDateKey(month.key, day);
+                const dayEvents = eventsByDate[dateKey] ?? [];
+                const uniqueTypes = Array.from(
+                  new Set(dayEvents.map((e) => e.type))
+                ).slice(0, 4);
+
+                return (
+                  <button
+                    key={day}
+                    type="button"
+                    onClick={() => {
+                      onSelectDay(day);
+                      if (dayEvents.length > 0) {
+                        setDetailSheetOpen(true);
+                      }
+                    }}
+                    aria-label={`${month.label} day ${day}${
+                      dayEvents.length > 0
+                        ? `, ${dayEvents.length} events`
+                        : ', no events'
+                    }`}
+                    aria-pressed={isSelected}
+                    className={`relative flex aspect-square flex-col items-center justify-center rounded-[9px] border text-xs font-medium tabular-nums transition-colors duration-150 ${
+                      isSelected
+                        ? 'border-[#4B8DF8] dark:border-[#6CA6FF] bg-[#4B8DF8] dark:bg-[#6CA6FF] text-white font-semibold shadow-sm'
+                        : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-primary)] hover:border-[var(--accent-blue)]/60'
+                    }`}
+                  >
+                    <span>{day}</span>
+                    {uniqueTypes.length > 0 && (
+                      <span
+                        aria-hidden="true"
+                        className="mt-0.5 flex items-center gap-[3px]"
+                      >
+                        {uniqueTypes.map((type) => (
+                          <span
+                            key={type}
+                            className={`h-1 w-1 rounded-full ${
+                              isSelected
+                                ? 'bg-white'
+                                : EVENT_TYPE_META[type].dotClass
+                            }`}
+                          />
+                        ))}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+
+              {trailingCells.map((id) => (
+                <div
+                  key={id}
+                  aria-hidden="true"
+                  className="diagonal-hatch aspect-square rounded-[9px] border border-[var(--border-subtle)] opacity-85"
+                />
+              ))}
+            </div>
+          )}
 
           {/* Color Key Legend */}
           <div className="mt-3 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[10.5px] text-[var(--text-muted)]">
@@ -276,31 +325,44 @@ export function PulseCalendarCard({
         </div>
 
         {/* Embedded Daily Activity Block */}
-        <button
-          type="button"
-          onClick={() => setDetailSheetOpen(true)}
-          className="mt-3.5 flex w-full items-center justify-between gap-3 rounded-[18px] border border-[var(--border-card)] bg-[var(--bg-elevated)] p-3.5 text-left transition-colors hover:border-[var(--accent-blue)]/60"
-        >
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] border border-[var(--border-card)] bg-[var(--bg-card)] text-[var(--text-primary)]">
-              <CalendarDays className="h-4 w-4" strokeWidth={1.75} />
+        {isLoading ? (
+          <div className="mt-3.5 flex w-full items-center justify-between gap-3 rounded-[18px] border border-[var(--border-card)] bg-[var(--bg-elevated)] p-3.5">
+            <div className="flex items-center gap-3 min-w-0 flex-1">
+              <Skeleton className="h-10 w-10 shrink-0 rounded-[12px]" />
+              <div className="space-y-1.5 flex-1">
+                <Skeleton className="h-4 w-28 rounded" />
+                <Skeleton className="h-3 w-40 rounded" />
+              </div>
             </div>
-            <div className="min-w-0">
-              <p className="text-sm font-semibold tracking-tight text-[var(--text-primary)] tabular-nums">
-                {selectedDayEvents.length}{' '}
-                {selectedDayEvents.length === 1 ? 'event' : 'events'} ·{' '}
-                {month.label.split(' ')[0]} {selectedDay}
-              </p>
-              <p className="truncate text-[11px] text-[var(--text-secondary)]">
-                {summaryParts.length > 0
-                  ? summaryParts.join(' · ')
-                  : 'No logged activity on this day'}
-              </p>
-            </div>
+            <Skeleton className="h-4 w-4 shrink-0 rounded" />
           </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setDetailSheetOpen(true)}
+            className="mt-3.5 flex w-full items-center justify-between gap-3 rounded-[18px] border border-[var(--border-card)] bg-[var(--bg-elevated)] p-3.5 text-left transition-colors hover:border-[var(--accent-blue)]/60"
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] border border-[var(--border-card)] bg-[var(--bg-card)] text-[var(--text-primary)]">
+                <CalendarDays className="h-4 w-4" strokeWidth={1.75} />
+              </div>
+              <div className="min-w-0">
+                <p className="text-sm font-semibold tracking-tight text-[var(--text-primary)] tabular-nums">
+                  {selectedDayEvents.length}{' '}
+                  {selectedDayEvents.length === 1 ? 'event' : 'events'} ·{' '}
+                  {month.label.split(' ')[0]} {selectedDay}
+                </p>
+                <p className="truncate text-[11px] text-[var(--text-secondary)]">
+                  {summaryParts.length > 0
+                    ? summaryParts.join(' · ')
+                    : 'No logged activity on this day'}
+                </p>
+              </div>
+            </div>
 
-          <ArrowUpRight className="h-4 w-4 shrink-0 text-[var(--text-secondary)]" />
-        </button>
+            <ArrowUpRight className="h-4 w-4 shrink-0 text-[var(--text-secondary)]" />
+          </button>
+        )}
       </section>
 
       {/* Day Activity Detail Slide-Over Sheet */}

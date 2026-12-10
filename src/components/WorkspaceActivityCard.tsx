@@ -1,6 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowUpRight, SlidersHorizontal } from 'lucide-react';
+import { ArrowUpRight, RotateCcw, SlidersHorizontal } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
 import {
   OverviewChartMode,
   OverviewChartSeries,
@@ -10,8 +12,13 @@ import { navigateWithDrilldown } from '../utils/drilldownNavigation';
 interface WorkspaceActivityCardProps {
   mode: OverviewChartMode;
   onModeChange: (mode: OverviewChartMode) => void;
-  seriesByMode: Record<OverviewChartMode, OverviewChartSeries>;
+  seriesByMode?: Record<OverviewChartMode, OverviewChartSeries>;
+  isLoading?: boolean;
+  isError?: boolean;
+  onRetry?: () => void;
 }
+
+const SKELETON_BAR_HEIGHTS = [42, 58, 48, 72, 64, 52, 86, 68];
 
 const CHART_MODES: OverviewChartMode[] = [
   'Activity',
@@ -31,11 +38,15 @@ export function WorkspaceActivityCard({
   mode,
   onModeChange,
   seriesByMode,
+  isLoading = false,
+  isError = false,
+  onRetry,
 }: WorkspaceActivityCardProps) {
   const navigate = useNavigate();
-  const series = seriesByMode[mode];
+  const series = seriesByMode?.[mode];
 
   const defaultBarId = useMemo(() => {
+    if (!series) return '';
     return (
       series.bars.find((b) => b.isDefaultHighlighted)?.id ??
       series.bars[0]?.id ??
@@ -49,24 +60,104 @@ export function WorkspaceActivityCard({
   const [showAverageLine, setShowAverageLine] = useState(false);
 
   const activeBarId = selectedBarByMode[mode] ?? defaultBarId;
-  const activeBar =
-    series.bars.find((b) => b.id === activeBarId) ?? series.bars[0];
+  const activeBar = series
+    ? series.bars.find((b) => b.id === activeBarId) ?? series.bars[0]
+    : undefined;
 
   const averageValue = useMemo(() => {
-    if (series.bars.length === 0) return 0;
+    if (!series || series.bars.length === 0) return 0;
     const sum = series.bars.reduce((acc, b) => acc + b.value, 0);
     return Math.round(sum / series.bars.length);
-  }, [series.bars]);
+  }, [series]);
 
+  const maxScale = series?.maxScale ?? 1;
   const averagePercentFromBottom = Math.min(
     94,
-    Math.max(10, (averageValue / Math.max(1, series.maxScale)) * 100)
+    Math.max(10, (averageValue / Math.max(1, maxScale)) * 100)
   );
 
   const yTicksDescending = useMemo(
-    () => [...series.yTicks].reverse(),
-    [series.yTicks]
+    () => (series ? [...series.yTicks].reverse() : []),
+    [series]
   );
+
+  if (isLoading) {
+    return (
+      <section
+        aria-label="Loading Workspace Activity"
+        className="flex flex-col justify-between rounded-[24px] border border-[var(--border-card)] bg-[var(--bg-card)] p-5 sm:p-6"
+      >
+        <div>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <Skeleton className="h-6 w-40 rounded-lg" />
+            <div className="flex items-center gap-2">
+              <Skeleton className="h-8 w-52 rounded-full" />
+              <Skeleton className="h-8 w-8 rounded-full" />
+            </div>
+          </div>
+
+          <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2.5">
+            <div className="flex items-center gap-2.5">
+              <Skeleton className="h-8 w-28 rounded-lg" />
+              <Skeleton className="h-5 w-16 rounded-full" />
+              <Skeleton className="h-4 w-44 rounded-md" />
+            </div>
+            <Skeleton className="h-4 w-28 rounded-md" />
+          </div>
+        </div>
+
+        <div className="mt-6 flex items-stretch gap-3 sm:gap-4">
+          <div className="flex flex-col justify-between pb-6 pt-1">
+            {Array.from({ length: 5 }).map((_, idx) => (
+              <Skeleton key={idx} className="h-3 w-6 rounded" />
+            ))}
+          </div>
+          <div className="flex h-[210px] flex-1 items-end justify-between gap-2 sm:gap-2.5 pb-6">
+            {SKELETON_BAR_HEIGHTS.map((height, idx) => (
+              <div
+                key={idx}
+                className="relative flex h-full flex-1 flex-col items-center justify-end"
+              >
+                <Skeleton
+                  style={{ height: `${height}%` }}
+                  className="w-full max-w-[48px] rounded-[14px]"
+                />
+                <Skeleton className="absolute bottom-0 h-3 w-10 rounded" />
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+    );
+  }
+
+  if (isError || !series) {
+    return (
+      <section
+        aria-label="Workspace Activity Error"
+        className="flex min-h-[348px] flex-col items-center justify-center gap-3 rounded-[24px] border border-[var(--border-card)] bg-[var(--bg-card)] p-6 text-center"
+      >
+        <p className="text-sm font-medium text-[var(--text-primary)]">
+          Unable to load workspace activity
+        </p>
+        <p className="text-xs text-[var(--text-secondary)]">
+          Try refreshing this card without reloading the dashboard.
+        </p>
+        {onRetry && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={onRetry}
+            className="rounded-full text-xs"
+          >
+            <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
+            Retry
+          </Button>
+        )}
+      </section>
+    );
+  }
 
   return (
     <section

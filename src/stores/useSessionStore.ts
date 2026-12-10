@@ -3,6 +3,8 @@ import { useShallow } from 'zustand/react/shallow';
 import { AuthUser, Department, Role } from '@/lib/types';
 import { USER_PROFILE } from '../data/dashboardData';
 
+const SESSION_STORAGE_KEY = 'teamboard_auth_session';
+
 const DEFAULT_DEPARTMENT: Department = {
   id: 'dept-ops',
   name: 'Operations & Finance',
@@ -37,8 +39,45 @@ const INITIAL_AUTH_USER: AuthUser = {
   },
 };
 
+interface PersistedSession {
+  user: AuthUser;
+  token: string;
+}
+
+function readPersistedSession(): PersistedSession | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(SESSION_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as PersistedSession;
+    if (!parsed?.user?.id || !parsed?.token) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function writePersistedSession(session: PersistedSession | null) {
+  if (typeof window === 'undefined') return;
+  try {
+    if (!session) {
+      window.localStorage.removeItem(SESSION_STORAGE_KEY);
+    } else {
+      window.localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(session));
+    }
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+const initialPersisted = readPersistedSession();
+
 interface SessionState {
+  isAuthenticated: boolean;
+  token: string | null;
   currentUser: AuthUser;
+  loginSession: (user: AuthUser, token: string) => void;
+  logoutSession: () => void;
   setCurrentUser: (user: AuthUser) => void;
   switchRole: (role: Role) => void;
   updateProfileSnapshot: (patch: {
@@ -51,11 +90,34 @@ interface SessionState {
 }
 
 export const useSessionStore = create<SessionState>((set) => ({
-  currentUser: INITIAL_AUTH_USER,
-  setCurrentUser: (user) => set({ currentUser: user }),
+  isAuthenticated: Boolean(initialPersisted),
+  token: initialPersisted?.token ?? null,
+  currentUser: initialPersisted?.user ?? INITIAL_AUTH_USER,
+  loginSession: (user, token) => {
+    writePersistedSession({ user, token });
+    set({
+      isAuthenticated: true,
+      token,
+      currentUser: user,
+    });
+  },
+  logoutSession: () => {
+    writePersistedSession(null);
+    set({
+      isAuthenticated: false,
+      token: null,
+    });
+  },
+  setCurrentUser: (user) =>
+    set((state) => {
+      if (state.isAuthenticated && state.token) {
+        writePersistedSession({ user, token: state.token });
+      }
+      return { currentUser: user };
+    }),
   switchRole: (role) =>
-    set((state) => ({
-      currentUser: {
+    set((state) => {
+      const nextUser: AuthUser = {
         ...state.currentUser,
         role,
         profile: state.currentUser.profile
@@ -64,29 +126,34 @@ export const useSessionStore = create<SessionState>((set) => ({
               user: { ...state.currentUser.profile.user, role },
             }
           : null,
-      },
-    })),
+      };
+      if (state.isAuthenticated && state.token) {
+        writePersistedSession({ user: nextUser, token: state.token });
+      }
+      return { currentUser: nextUser };
+    }),
   updateProfileSnapshot: (patch) =>
     set((state) => {
       const prevProfile = state.currentUser.profile;
       if (!prevProfile) return state;
       const nextDepartment = patch.department ?? prevProfile.department;
-      return {
-        currentUser: {
-          ...state.currentUser,
-          updatedAt: new Date().toISOString(),
-          profile: {
-            ...prevProfile,
-            firstName: patch.firstName ?? prevProfile.firstName,
-            lastName: patch.lastName ?? prevProfile.lastName,
-            jobTitle: patch.jobTitle ?? prevProfile.jobTitle,
-            phone:
-              patch.phone !== undefined ? patch.phone : prevProfile.phone,
-            departmentId: nextDepartment.id,
-            department: nextDepartment,
-          },
+      const nextUser: AuthUser = {
+        ...state.currentUser,
+        updatedAt: new Date().toISOString(),
+        profile: {
+          ...prevProfile,
+          firstName: patch.firstName ?? prevProfile.firstName,
+          lastName: patch.lastName ?? prevProfile.lastName,
+          jobTitle: patch.jobTitle ?? prevProfile.jobTitle,
+          phone: patch.phone !== undefined ? patch.phone : prevProfile.phone,
+          departmentId: nextDepartment.id,
+          department: nextDepartment,
         },
       };
+      if (state.isAuthenticated && state.token) {
+        writePersistedSession({ user: nextUser, token: state.token });
+      }
+      return { currentUser: nextUser };
     }),
 }));
 

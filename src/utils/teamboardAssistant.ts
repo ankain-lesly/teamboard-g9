@@ -7,14 +7,14 @@ import {
   mockFeedbackEntries,
 } from '@/lib/api/mockDb';
 import {
-  OverviewAnalyticsPayload,
   OverviewCalendarEvent,
+  OverviewDigest,
   OverviewDrilldownTarget,
   Role,
 } from '@/lib/types';
 
 export interface TeamBoardAssistantContext {
-  analytics: OverviewAnalyticsPayload;
+  digest: OverviewDigest;
   selectedDateKey: string;
   selectedDateLabel: string;
   selectedDayEvents: OverviewCalendarEvent[];
@@ -43,7 +43,7 @@ export function answerTeamBoardQuestion(
   ctx: TeamBoardAssistantContext
 ): TeamBoardAssistantReply {
   const q = query.trim().toLowerCase();
-  const { analytics, selectedDateLabel, selectedDayEvents } = ctx;
+  const { digest, selectedDateLabel, selectedDayEvents } = ctx;
 
   if (!q) {
     return {
@@ -164,13 +164,17 @@ export function answerTeamBoardQuestion(
     q.includes('update') ||
     q.includes('post')
   ) {
-    const pinned = analytics.recentNotices.filter((n) => n.isPinned);
-    const headlines = (pinned.length > 0 ? pinned : analytics.recentNotices)
+    const sortedNotices = [...mockAnnouncements].sort((a, b) => {
+      if (a.isPinned !== b.isPinned) return a.isPinned ? -1 : 1;
+      return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+    });
+    const pinned = sortedNotices.filter((n) => n.isPinned);
+    const headlines = (pinned.length > 0 ? pinned : sortedNotices)
       .slice(0, 2)
       .map((n) => `"${n.title}"`)
       .join(' and ');
     return {
-      answer: `There are ${analytics.digest.pinnedNoticesCount} pinned notices out of ${analytics.recentNotices.length} total announcements. Top highlights: ${headlines}.`,
+      answer: `There are ${digest.pinnedNoticesCount} pinned notices out of ${sortedNotices.length} total announcements. Top highlights: ${headlines}.`,
       actions: [
         {
           route: '/announcements',
@@ -200,8 +204,8 @@ export function answerTeamBoardQuestion(
         new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
     )[0];
     return {
-      answer: `TeamBoard hosts ${analytics.digest.totalDocumentsCount} shared documents (${formatMb(
-        analytics.digest.totalStorageBytes
+      answer: `TeamBoard hosts ${digest.totalDocumentsCount} shared documents (${formatMb(
+        digest.totalStorageBytes
       )}) across ${mockDocumentCategories.length} categories.${
         latestDoc
           ? ` Latest upload: "${latestDoc.title}" in ${latestDoc.category.name}.`
@@ -234,16 +238,26 @@ export function answerTeamBoardQuestion(
     q.includes('admin') ||
     q.includes('role')
   ) {
-    const deptSlices = [...analytics.donutByMode['By Department'].slices].sort(
-      (a, b) => b.count - a.count
-    );
+    const deptSlices = mockDepartments
+      .map((dept) => ({
+        label: dept.name,
+        count: mockEmployees.filter(
+          (e) => e.departmentId === dept.id && e.user.isActive
+        ).length,
+        drilldown: {
+          route: '/directory' as const,
+          departmentId: dept.id,
+          label: `Filter ${dept.name}`,
+        },
+      }))
+      .sort((a, b) => b.count - a.count);
     const topDept = deptSlices[0];
     const admins = mockEmployees.filter((e) => e.user.role === Role.ADMIN).length;
     return {
-      answer: `${analytics.digest.activeEmployeesCount} of ${
-        analytics.digest.totalEmployeesCount
+      answer: `${digest.activeEmployeesCount} of ${
+        digest.totalEmployeesCount
       } employees are active across ${
-        analytics.digest.totalDepartmentsCount
+        digest.totalDepartmentsCount
       } departments (${admins} admins).${
         topDept
           ? ` ${topDept.label} is the largest team with ${topDept.count} active members.`
@@ -260,7 +274,7 @@ export function answerTeamBoardQuestion(
   if (q.includes('feedback') || q.includes('bug') || q.includes('suggest')) {
     const latestFb = mockFeedbackEntries[0];
     return {
-      answer: `There are ${analytics.digest.feedbackCount} workspace feedback submissions.${
+      answer: `There are ${digest.feedbackCount} workspace feedback submissions.${
         latestFb ? ` Most recent: "${latestFb.subject}".` : ''
       }`,
       actions: [{ route: '/feedback', label: 'Open Feedback Log' }],
@@ -269,7 +283,7 @@ export function answerTeamBoardQuestion(
 
   // Default executive digest
   return {
-    answer: analytics.digest.fullText,
+    answer: digest.fullText,
     actions: [
       { route: '/directory', label: 'Directory' },
       { route: '/announcements', label: 'Announcements' },

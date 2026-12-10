@@ -17,17 +17,27 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet';
-import { OverviewDrilldownTarget } from '@/lib/types';
+import { Skeleton } from '@/components/ui/skeleton';
+import {
+  OverviewCalendarEvent,
+  OverviewDigest,
+  OverviewDrilldownTarget,
+} from '@/lib/types';
 import { useDirectoryFilterStore } from '../stores/usePageFiltersStore';
 import { navigateWithDrilldown } from '../utils/drilldownNavigation';
 import {
   answerTeamBoardQuestion,
-  TeamBoardAssistantContext,
   TeamBoardChatMessage,
 } from '../utils/teamboardAssistant';
 
 interface TeamAssistantCardProps {
-  context: TeamBoardAssistantContext;
+  digest?: OverviewDigest;
+  selectedDateKey: string;
+  selectedDateLabel: string;
+  selectedDayEvents: OverviewCalendarEvent[];
+  isLoading?: boolean;
+  isError?: boolean;
+  onRetry?: () => void;
 }
 
 const SUGGESTED_PROMPTS = [
@@ -37,24 +47,37 @@ const SUGGESTED_PROMPTS = [
   'What happened on this date?',
 ];
 
-export function TeamAssistantCard({ context }: TeamAssistantCardProps) {
+export function TeamAssistantCard({
+  digest,
+  selectedDateKey,
+  selectedDateLabel,
+  selectedDayEvents,
+  isLoading = false,
+  isError = false,
+  onRetry,
+}: TeamAssistantCardProps) {
   const navigate = useNavigate();
   const [summaryExpanded, setSummaryExpanded] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [input, setInput] = useState('');
   const [messages, setMessages] = useState<TeamBoardChatMessage[]>([]);
 
-  const { digest } = context.analytics;
   const latestUserMsg = [...messages].reverse().find((m) => m.role === 'user');
   const latestBotMsg = [...messages]
     .reverse()
     .find((m) => m.role === 'assistant');
 
   function handleSend(promptText?: string) {
+    if (!digest) return;
     const query = (promptText ?? input).trim();
     if (!query) return;
 
-    const reply = answerTeamBoardQuestion(query, context);
+    const reply = answerTeamBoardQuestion(query, {
+      digest,
+      selectedDateKey,
+      selectedDateLabel,
+      selectedDayEvents,
+    });
     const timeLabel = new Date().toLocaleTimeString([], {
       hour: '2-digit',
       minute: '2-digit',
@@ -84,6 +107,60 @@ export function TeamAssistantCard({ context }: TeamAssistantCardProps) {
   function handleActionClick(target: OverviewDrilldownTarget) {
     setSheetOpen(false);
     navigateWithDrilldown(navigate, target);
+  }
+
+  if (isLoading) {
+    return (
+      <section
+        aria-label="Loading TeamBoard Assistant"
+        className="flex flex-col justify-between rounded-[24px] border border-[var(--border-card)] bg-[var(--bg-card)] p-5"
+      >
+        <div>
+          <div className="flex items-center justify-between gap-2">
+            <Skeleton className="h-6 w-44 rounded-lg" />
+            <Skeleton className="h-8 w-8 rounded-full" />
+          </div>
+
+          <div className="mt-4 space-y-2">
+            <Skeleton className="h-3.5 w-32 rounded" />
+            <Skeleton className="h-3.5 w-full rounded" />
+            <Skeleton className="h-3.5 w-4/5 rounded" />
+          </div>
+
+          <div className="mt-4 grid grid-cols-2 gap-3">
+            <Skeleton className="h-[82px] w-full rounded-[16px]" />
+            <Skeleton className="h-[82px] w-full rounded-[16px]" />
+          </div>
+        </div>
+
+        <Skeleton className="mt-4 h-10 w-full rounded-full" />
+      </section>
+    );
+  }
+
+  if (isError || !digest) {
+    return (
+      <section
+        aria-label="TeamBoard Assistant Error"
+        className="flex min-h-[296px] flex-col items-center justify-center gap-3 rounded-[24px] border border-[var(--border-card)] bg-[var(--bg-card)] p-5 text-center"
+      >
+        <p className="text-sm font-medium text-[var(--text-primary)]">
+          Unable to load workspace digest
+        </p>
+        {onRetry && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={onRetry}
+            className="rounded-full text-xs"
+          >
+            <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
+            Retry
+          </Button>
+        )}
+      </section>
+    );
   }
 
   return (

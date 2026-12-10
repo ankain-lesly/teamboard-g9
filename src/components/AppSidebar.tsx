@@ -31,9 +31,7 @@ import {
   SidebarSeparator,
   useSidebar,
 } from '@/components/ui/sidebar';
-import { useDepartmentsQuery } from '@/lib/api/departments.api';
-import { useDocumentCategoriesQuery } from '@/lib/api/documents.api';
-import { useOverviewAnalyticsQuery } from '@/lib/api/overview.api';
+import { useWorkspaceCountsQuery } from '@/lib/api/overview';
 import { useSessionStore } from '../stores/useSessionStore';
 import { ProfileMenuContent } from './ProfileMenuContent';
 
@@ -103,24 +101,12 @@ export function AppSidebar() {
   const { pathname } = useLocation();
   const { isMobile, setOpenMobile } = useSidebar();
   const currentUser = useSessionStore((s) => s.currentUser);
-  const { data: departmentsData } = useDepartmentsQuery();
-  const { data: docCategoriesData } = useDocumentCategoriesQuery();
-  const { data: overviewData } = useOverviewAnalyticsQuery();
-
-  const departments = departmentsData?.data ?? [];
-  const overview = overviewData?.data;
-  const totalActiveEmployees =
-    overview?.digest.activeEmployeesCount ??
-    departments.reduce((sum, d) => sum + d.employeeCount, 0);
-  const totalAnnouncements =
-    overview?.recentNotices.length ??
-    departments.reduce((sum, d) => sum + d.announcementCount, 0);
-  const totalDocuments =
-    overview?.digest.totalDocumentsCount ??
-    (docCategoriesData?.data ?? []).reduce(
-      (sum, c) => sum + c.documentCount,
-      0
-    );
+  const { data: countsData } = useWorkspaceCountsQuery();
+  const counts = countsData?.data;
+  const totalActiveEmployees = counts?.activeEmployeesCount;
+  const totalAnnouncements = counts?.totalAnnouncementsCount;
+  const totalDocuments = counts?.totalDocumentsCount;
+  const totalDepartments = counts?.totalDepartmentsCount;
 
   const fullName = currentUser.profile
     ? `${currentUser.profile.firstName} ${currentUser.profile.lastName}`
@@ -148,7 +134,7 @@ export function AppSidebar() {
       label: 'Directory',
       isActive: pathname.startsWith('/directory'),
       icon: <Users className="h-4 w-4" strokeWidth={1.75} />,
-      badge: String(totalActiveEmployees || 13),
+      badge: totalActiveEmployees !== undefined ? String(totalActiveEmployees) : '—',
       badgeClass:
         'bg-[var(--bg-elevated)] text-[var(--text-secondary)] border-[var(--border-subtle)]',
     },
@@ -158,7 +144,7 @@ export function AppSidebar() {
       label: 'Announcements',
       isActive: pathname.startsWith('/announcements'),
       icon: <Megaphone className="h-4 w-4" strokeWidth={1.75} />,
-      badge: String(totalAnnouncements || 8),
+      badge: totalAnnouncements !== undefined ? String(totalAnnouncements) : '—',
       badgeClass:
         'bg-[#16A34A]/12 text-[#15803D] dark:bg-[#22C55E]/15 dark:text-[#4ADE80] border-transparent',
     },
@@ -168,7 +154,7 @@ export function AppSidebar() {
       label: 'Documents',
       isActive: pathname.startsWith('/documents'),
       icon: <FileText className="h-4 w-4" strokeWidth={1.75} />,
-      badge: String(totalDocuments || 10),
+      badge: totalDocuments !== undefined ? String(totalDocuments) : '—',
       badgeClass:
         'bg-[#F97316]/15 text-[#C2410C] dark:bg-[#F97316]/20 dark:text-[#FDBA74] border-transparent',
     },
@@ -178,7 +164,7 @@ export function AppSidebar() {
       label: 'Departments',
       isActive: pathname.startsWith('/departments'),
       icon: <Building2 className="h-4 w-4" strokeWidth={1.75} />,
-      badge: String(departments.length || 6),
+      badge: totalDepartments !== undefined ? String(totalDepartments) : '—',
       badgeClass:
         'bg-[var(--bg-elevated)] text-[var(--text-secondary)] border-[var(--border-subtle)]',
     },

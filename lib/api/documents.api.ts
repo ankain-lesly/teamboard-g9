@@ -20,6 +20,7 @@ import {
   mockDocuments,
   simulateLatency,
 } from './mockDb';
+import { OVERVIEW_QUERY_KEYS, WORKSPACE_COUNTS_QUERY_KEY } from './overview';
 
 export const DOCUMENTS_QUERY_KEY = ['documents'] as const;
 export const DOCUMENT_CATEGORIES_QUERY_KEY = ['document-categories'] as const;
@@ -167,7 +168,12 @@ export function useUploadDocumentMutation() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: DOCUMENTS_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: DOCUMENT_CATEGORIES_QUERY_KEY });
-      queryClient.invalidateQueries({ queryKey: ['overview'] });
+      queryClient.invalidateQueries({ queryKey: WORKSPACE_COUNTS_QUERY_KEY });
+      queryClient.invalidateQueries({ queryKey: OVERVIEW_QUERY_KEYS.activity });
+      queryClient.invalidateQueries({ queryKey: OVERVIEW_QUERY_KEYS.calendarRoot });
+      queryClient.invalidateQueries({ queryKey: OVERVIEW_QUERY_KEYS.notices });
+      queryClient.invalidateQueries({ queryKey: OVERVIEW_QUERY_KEYS.digest });
+      queryClient.invalidateQueries({ queryKey: ['search'] });
     },
   });
 }
@@ -189,7 +195,12 @@ export function useDeleteDocumentMutation() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: DOCUMENTS_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: DOCUMENT_CATEGORIES_QUERY_KEY });
-      queryClient.invalidateQueries({ queryKey: ['overview'] });
+      queryClient.invalidateQueries({ queryKey: WORKSPACE_COUNTS_QUERY_KEY });
+      queryClient.invalidateQueries({ queryKey: OVERVIEW_QUERY_KEYS.activity });
+      queryClient.invalidateQueries({ queryKey: OVERVIEW_QUERY_KEYS.calendarRoot });
+      queryClient.invalidateQueries({ queryKey: OVERVIEW_QUERY_KEYS.notices });
+      queryClient.invalidateQueries({ queryKey: OVERVIEW_QUERY_KEYS.digest });
+      queryClient.invalidateQueries({ queryKey: ['search'] });
     },
   });
 }
@@ -212,7 +223,10 @@ export function useCreateDocumentCategoryMutation() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: DOCUMENT_CATEGORIES_QUERY_KEY });
-      queryClient.invalidateQueries({ queryKey: ['overview'] });
+      queryClient.invalidateQueries({ queryKey: OVERVIEW_QUERY_KEYS.activity });
+      queryClient.invalidateQueries({ queryKey: OVERVIEW_QUERY_KEYS.notices });
+      queryClient.invalidateQueries({ queryKey: OVERVIEW_QUERY_KEYS.digest });
+      queryClient.invalidateQueries({ queryKey: ['search'] });
     },
   });
 }

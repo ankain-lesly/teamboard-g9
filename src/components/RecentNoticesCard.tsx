@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowUpRight, Pin, PinOff, Plus } from 'lucide-react';
+import { ArrowUpRight, Pin, PinOff, Plus, RotateCcw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -24,6 +24,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet';
+import { Skeleton } from '@/components/ui/skeleton';
 import {
   useCreateAnnouncementMutation,
   useTogglePinAnnouncementMutation,
@@ -35,8 +36,11 @@ import { useUiStore } from '../stores/useUiStore';
 import { navigateWithDrilldown } from '../utils/drilldownNavigation';
 
 interface RecentNoticesCardProps {
-  notices: AnnouncementWithRelations[];
-  workspaceScore: number;
+  notices?: AnnouncementWithRelations[];
+  workspaceScore?: number;
+  isLoading?: boolean;
+  isError?: boolean;
+  onRetry?: () => void;
 }
 
 const TOTAL_TICK_BARS = 32;
@@ -50,7 +54,10 @@ function formatShortDate(iso: string): string {
 
 export function RecentNoticesCard({
   notices,
-  workspaceScore,
+  workspaceScore = 0,
+  isLoading = false,
+  isError = false,
+  onRetry,
 }: RecentNoticesCardProps) {
   const navigate = useNavigate();
   const { canCreateAnnouncement, canPinAnnouncement } = usePermissions();
@@ -72,7 +79,8 @@ export function RecentNoticesCard({
   const createAnnouncement = useCreateAnnouncementMutation();
   const togglePin = useTogglePinAnnouncementMutation();
 
-  const visibleNotices = notices.slice(0, 3);
+  const noticeList = notices ?? [];
+  const visibleNotices = noticeList.slice(0, 3);
   const filledTicks = Math.round((workspaceScore / 100) * TOTAL_TICK_BARS);
 
   function openCompose() {
@@ -115,6 +123,63 @@ export function RecentNoticesCard({
         );
       },
     });
+  }
+
+  if (isLoading) {
+    return (
+      <section
+        aria-label="Loading Recent Notices"
+        className="flex flex-col justify-between rounded-[24px] border border-[var(--border-card)] bg-[var(--bg-card)] p-5"
+      >
+        <div>
+          <div className="flex items-center justify-between gap-2">
+            <Skeleton className="h-6 w-32 rounded-lg" />
+            <Skeleton className="h-8 w-8 rounded-full" />
+          </div>
+
+          <Skeleton className="mt-4 h-9 w-full rounded-[14px]" />
+
+          <div className="mt-3 divide-y divide-[var(--border-subtle)]">
+            {Array.from({ length: 3 }).map((_, idx) => (
+              <div key={idx} className="space-y-1.5 py-3">
+                <Skeleton className="h-3 w-32 rounded" />
+                <Skeleton className="h-4 w-4/5 rounded" />
+                <Skeleton className="h-3 w-24 rounded" />
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="pt-2">
+          <Skeleton className="h-4 w-32 rounded" />
+        </div>
+      </section>
+    );
+  }
+
+  if (isError || notices === undefined) {
+    return (
+      <section
+        aria-label="Recent Notices Error"
+        className="flex min-h-[296px] flex-col items-center justify-center gap-3 rounded-[24px] border border-[var(--border-card)] bg-[var(--bg-card)] p-5 text-center"
+      >
+        <p className="text-sm font-medium text-[var(--text-primary)]">
+          Unable to load recent notices
+        </p>
+        {onRetry && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={onRetry}
+            className="rounded-full text-xs"
+          >
+            <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
+            Retry
+          </Button>
+        )}
+      </section>
+    );
   }
 
   return (
@@ -260,7 +325,7 @@ export function RecentNoticesCard({
             onClick={() => navigate('/announcements')}
             className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--text-primary)] transition-colors hover:text-[var(--accent-blue)]"
           >
-            <span>View all notices ({notices.length})</span>
+            <span>View all notices ({noticeList.length})</span>
             <ArrowUpRight className="h-3.5 w-3.5" />
           </button>
         </div>

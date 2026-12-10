@@ -22,7 +22,10 @@ import {
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
 } from '@/components/ui/dropdown-menu';
-import { useSwitchRoleMutation } from '@/lib/api/auth.api';
+import {
+  useLogoutMutation,
+  useSwitchRoleMutation,
+} from '@/lib/api/auth.api';
 import { Role } from '@/lib/types';
 import { useSessionStore } from '../stores/useSessionStore';
 import { useThemeStore } from '../stores/useThemeStore';
@@ -54,6 +57,7 @@ export function ProfileMenuContent({
   const setSearchSheetOpen = useUiStore((s) => s.setSearchSheetOpen);
   const showToast = useUiStore((s) => s.showToast);
   const switchRoleMutation = useSwitchRoleMutation();
+  const logoutMutation = useLogoutMutation();
 
   const fullName = currentUser.profile
     ? `${currentUser.profile.firstName} ${currentUser.profile.lastName}`
@@ -199,9 +203,15 @@ export function ProfileMenuContent({
       <DropdownMenuGroup>
         <DropdownMenuItem
           variant="destructive"
+          disabled={logoutMutation.isPending}
           onClick={() => {
-            onActionComplete?.();
-            showToast('Signed out of simulated session preview', 'info');
+            logoutMutation.mutate(undefined, {
+              onSuccess: () => {
+                onActionComplete?.();
+                showToast('Signed out of TeamBoard', 'info');
+                navigate('/login', { replace: true });
+              },
+            });
           }}
           className="rounded-xl px-2.5 py-2 text-xs font-medium"
         >

@@ -1,10 +1,11 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   ArrowRight,
   Building2,
   FileText,
   Megaphone,
+  RotateCcw,
   Search,
   Users,
   X,
@@ -19,10 +20,8 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet';
-import { useInfiniteAnnouncementsQuery } from '@/lib/api/announcements.api';
-import { useDepartmentsQuery } from '@/lib/api/departments.api';
-import { useInfiniteDocumentsQuery } from '@/lib/api/documents.api';
-import { useInfiniteEmployeesQuery } from '@/lib/api/employees.api';
+import { Skeleton } from '@/components/ui/skeleton';
+import { SearchScope, useGlobalSearchQuery } from '@/lib/api/search.api';
 import {
   useAnnouncementsFilterStore,
   useDirectoryFilterStore,
@@ -31,18 +30,16 @@ import {
 import { useUiStore } from '../stores/useUiStore';
 
 const QUICK_ROUTES = [
-  { label: 'Overview', to: '/', hint: 'Executive dashboard' },
-  { label: 'Directory', to: '/directory', hint: 'Search employees & roles' },
-  {
-    label: 'Announcements',
-    to: '/announcements',
-    hint: 'Company notice board',
-  },
+  { label: 'Overview', to: '/', hint: 'Workspace analytics' },
+  { label: 'Directory', to: '/directory', hint: 'Teammates & roles' },
+  { label: 'Announcements', to: '/announcements', hint: 'Company notices' },
   { label: 'Documents', to: '/documents', hint: 'Shared policies & files' },
   { label: 'Departments', to: '/departments', hint: 'Teams & headcount' },
-  { label: 'Feedback', to: '/feedback', hint: 'Submit workspace feedback' },
-  { label: 'Settings', to: '/settings', hint: 'Profile & role simulator' },
+  { label: 'Feedback', to: '/feedback', hint: 'Workspace suggestions' },
+  { label: 'Settings', to: '/settings', hint: 'Profile & theme' },
 ];
+
+const SUGGESTED_QUERIES = ['Engineering', 'Pinned', 'Handbook', 'Operations'];
 
 export function SearchSheet() {
   const navigate = useNavigate();
@@ -51,61 +48,71 @@ export function SearchSheet() {
   const searchQuery = useUiStore((s) => s.globalSearchQuery);
   const setSearchQuery = useUiStore((s) => s.setGlobalSearchQuery);
 
-  const q = searchQuery.trim().toLowerCase();
+  const [scope, setScope] = useState<SearchScope>('all');
+  const [debouncedQuery, setDebouncedQuery] = useState(searchQuery.trim());
 
-  const { data: employeesData } = useInfiniteEmployeesQuery({ search: q });
-  const { data: announcementsData } = useInfiniteAnnouncementsQuery({
-    search: q,
-  });
-  const { data: documentsData } = useInfiniteDocumentsQuery({ search: q });
-  const { data: departmentsData } = useDepartmentsQuery();
+  useEffect(() => {
+    const trimmed = searchQuery.trim();
+    if (!trimmed) {
+      setDebouncedQuery('');
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setDebouncedQuery(trimmed);
+    }, 200);
+    return () => window.clearTimeout(timer);
+  }, [searchQuery]);
 
-  const employees = useMemo(
-    () => (employeesData?.pages.flatMap((p) => p.data) ?? []).slice(0, 4),
-    [employeesData]
-  );
+  const {
+    data: searchResponse,
+    isLoading,
+    isError,
+    refetch,
+  } = useGlobalSearchQuery(debouncedQuery, open);
 
-  const announcements = useMemo(
-    () => (announcementsData?.pages.flatMap((p) => p.data) ?? []).slice(0, 3),
-    [announcementsData]
-  );
+  const results = searchResponse?.data;
+  const employees = results?.employees ?? [];
+  const announcements = results?.announcements ?? [];
+  const documents = results?.documents ?? [];
+  const departments = results?.departments ?? [];
+  const totalCount = results?.totalCount ?? 0;
 
-  const documents = useMemo(
-    () => (documentsData?.pages.flatMap((p) => p.data) ?? []).slice(0, 4),
-    [documentsData]
-  );
-
-  const departments = useMemo(() => {
-    const list = departmentsData?.data ?? [];
-    if (!q) return list.slice(0, 4);
-    return list
-      .filter(
-        (d) =>
-          d.name.toLowerCase().includes(q) ||
-          (d.description ?? '').toLowerCase().includes(q)
-      )
-      .slice(0, 4);
-  }, [departmentsData, q]);
-
-  const matchingRoutes = useMemo(() => {
-    if (!q) return QUICK_ROUTES.slice(0, 4);
-    return QUICK_ROUTES.filter(
-      (r) =>
-        r.label.toLowerCase().includes(q) || r.hint.toLowerCase().includes(q)
-    );
-  }, [q]);
-
-  const hasResults =
-    employees.length > 0 ||
-    announcements.length > 0 ||
-    documents.length > 0 ||
-    departments.length > 0 ||
-    matchingRoutes.length > 0;
+  const isSearching = debouncedQuery.length > 0;
+  const isWaitingForDebounce =
+    searchQuery.trim().length > 0 && searchQuery.trim() !== debouncedQuery;
+  const showLoadingSkeleton =
+    open && (isWaitingForDebounce || (isSearching && isLoading));
 
   function goTo(path: string) {
     setOpen(false);
     navigate(path);
   }
+
+  function handleClear() {
+    setSearchQuery('');
+    setDebouncedQuery('');
+    setScope('all');
+  }
+
+  const scopeTabs: Array<{ id: SearchScope; label: string; count: number }> = [
+    { id: 'all', label: 'All', count: totalCount },
+    { id: 'people', label: 'People', count: employees.length },
+    { id: 'notices', label: 'Notices', count: announcements.length },
+    { id: 'documents', label: 'Docs', count: documents.length },
+    { id: 'departments', label: 'Teams', count: departments.length },
+  ];
+
+  const showPeople =
+    (scope === 'all' || scope === 'people') && employees.length > 0;
+  const showNotices =
+    (scope === 'all' || scope === 'notices') && announcements.length > 0;
+  const showDocuments =
+    (scope === 'all' || scope === 'documents') && documents.length > 0;
+  const showDepartments =
+    (scope === 'all' || scope === 'departments') && departments.length > 0;
+
+  const hasVisibleScopedResults =
+    showPeople || showNotices || showDocuments || showDepartments;
 
   return (
     <Sheet open={open} onOpenChange={setOpen}>
@@ -114,15 +121,16 @@ export function SearchSheet() {
         className="flex w-full flex-col border-l border-[var(--border-card)] bg-[var(--bg-card)] p-0 text-[var(--text-primary)] sm:max-w-md"
       >
         <SheetHeader className="border-b border-[var(--border-subtle)] px-5 py-4">
-          <SheetTitle className="text-base font-semibold text-[var(--text-primary)]">
+          <SheetTitle className="font-display text-base font-semibold text-[var(--text-primary)]">
             Search TeamBoard
           </SheetTitle>
           <SheetDescription className="text-xs text-[var(--text-secondary)]">
-            Jump to employees, announcements, shared documents, or departments.
+            Search across people, announcements, documents, and departments.
           </SheetDescription>
         </SheetHeader>
 
-        <div className="border-b border-[var(--border-subtle)] px-5 py-3.5">
+        {/* Search Input + Scope Tabs */}
+        <div className="space-y-3 border-b border-[var(--border-subtle)] px-5 py-3.5">
           <div className="relative">
             <Search
               className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]"
@@ -135,12 +143,12 @@ export function SearchSheet() {
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search people, notices, files, teams..."
               aria-label="Search TeamBoard workspace"
-              className="h-10 rounded-full border-[var(--border-card)] bg-[var(--bg-elevated)] pl-10 pr-9 text-sm"
+              className="h-10 rounded-full border-[var(--border-card)] bg-[var(--bg-elevated)] pl-10 pr-9 text-xs"
             />
             {searchQuery && (
               <button
                 type="button"
-                onClick={() => setSearchQuery('')}
+                onClick={handleClear}
                 aria-label="Clear search query"
                 className="absolute right-3 top-1/2 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--bg-card)] hover:text-[var(--text-primary)]"
               >
@@ -148,31 +156,140 @@ export function SearchSheet() {
               </button>
             )}
           </div>
+
+          {isSearching && (
+            <div
+              role="tablist"
+              aria-label="Filter search results by module"
+              className="flex flex-wrap items-center gap-1"
+            >
+              {scopeTabs.map((tab) => {
+                const active = scope === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => setScope(tab.id)}
+                    className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors whitespace-nowrap shrink-0 ${
+                      active
+                        ? 'bg-[#111318] text-white dark:bg-white dark:text-[#111215]'
+                        : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                    }`}
+                  >
+                    <span>{tab.label}</span>
+                    {!showLoadingSkeleton && (
+                      <span className="opacity-70 tabular-nums">
+                        {tab.count}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
 
+        {/* Body */}
         <div className="flex-1 space-y-5 overflow-y-auto px-5 py-4">
-          {!hasResults ? (
+          {!searchQuery.trim() ? (
+            <>
+              <div>
+                <p className="mb-2 text-xs font-semibold text-[var(--text-secondary)]">
+                  Suggested searches
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {SUGGESTED_QUERIES.map((term) => (
+                    <button
+                      key={term}
+                      type="button"
+                      onClick={() => setSearchQuery(term)}
+                      className="rounded-full border border-[var(--border-card)] bg-[var(--bg-elevated)] px-3 py-1 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--accent-blue)] hover:text-[var(--text-primary)]"
+                    >
+                      {term}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <p className="mb-2 text-xs font-semibold text-[var(--text-secondary)]">
+                  Quick jump
+                </p>
+                <div className="grid grid-cols-2 gap-2">
+                  {QUICK_ROUTES.map((route) => (
+                    <button
+                      key={route.to}
+                      type="button"
+                      onClick={() => goTo(route.to)}
+                      className="flex flex-col rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2.5 text-left text-xs transition-colors hover:border-[var(--accent-blue)]/50"
+                    >
+                      <span className="font-medium text-[var(--text-primary)]">
+                        {route.label}
+                      </span>
+                      <span className="mt-0.5 truncate text-[11px] text-[var(--text-muted)]">
+                        {route.hint}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </>
+          ) : showLoadingSkeleton ? (
+            <div aria-label="Searching workspace" className="space-y-3">
+              {Array.from({ length: 5 }).map((_, idx) => (
+                <div
+                  key={idx}
+                  className="flex items-center gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3"
+                >
+                  <Skeleton className="h-8 w-8 shrink-0 rounded-full" />
+                  <div className="flex-1 space-y-1.5">
+                    <Skeleton className="h-3.5 w-36 rounded" />
+                    <Skeleton className="h-3 w-48 rounded" />
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : isError ? (
             <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-6 text-center">
-              <p className="text-sm font-medium text-[var(--text-primary)]">
-                No matches for &ldquo;{searchQuery}&rdquo;
-              </p>
-              <p className="mt-1 text-xs text-[var(--text-secondary)]">
-                Try searching by teammate name, announcement title, or file name.
+              <p className="text-xs font-medium text-[var(--text-primary)]">
+                Search request failed
               </p>
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
-                onClick={() => setSearchQuery('')}
-                className="mt-3 rounded-full"
+                onClick={() => refetch()}
+                className="mt-3 rounded-full text-xs"
               >
-                Reset search
+                <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
+                Retry
+              </Button>
+            </div>
+          ) : !hasVisibleScopedResults ? (
+            <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-6 text-center">
+              <p className="text-sm font-medium text-[var(--text-primary)]">
+                No matches for &ldquo;{debouncedQuery}&rdquo;
+              </p>
+              <p className="mt-1 text-xs text-[var(--text-secondary)]">
+                {scope !== 'all'
+                  ? 'Try switching back to All or adjust your search term.'
+                  : 'Try searching by teammate name, announcement title, or file name.'}
+              </p>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={scope !== 'all' ? () => setScope('all') : handleClear}
+                className="mt-3 rounded-full text-xs"
+              >
+                {scope !== 'all' ? 'Show all categories' : 'Reset search'}
               </Button>
             </div>
           ) : (
             <>
-              {/* Employees */}
-              {employees.length > 0 && (
+              {showPeople && (
                 <div>
                   <div className="mb-2 flex items-center justify-between">
                     <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--text-secondary)]">
@@ -182,12 +299,15 @@ export function SearchSheet() {
                     <button
                       type="button"
                       onClick={() => {
-                        useDirectoryFilterStore.getState().setSearch(searchQuery);
+                        useDirectoryFilterStore.getState().reset();
+                        useDirectoryFilterStore
+                          .getState()
+                          .setSearch(debouncedQuery);
                         goTo('/directory');
                       }}
                       className="text-[11px] font-medium text-[var(--accent-blue)] hover:underline"
                     >
-                      View directory
+                      Open in Directory
                     </button>
                   </div>
                   <div className="divide-y divide-[var(--border-subtle)] rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3">
@@ -212,6 +332,7 @@ export function SearchSheet() {
                               <AvatarImage
                                 src={emp.avatarUrl ?? undefined}
                                 alt={name}
+                                referrerPolicy="no-referrer"
                               />
                               <AvatarFallback className="bg-[var(--accent-blue)]/15 text-[10px] font-semibold text-[var(--accent-blue)]">
                                 {initials}
@@ -234,8 +355,7 @@ export function SearchSheet() {
                 </div>
               )}
 
-              {/* Announcements */}
-              {announcements.length > 0 && (
+              {showNotices && (
                 <div>
                   <div className="mb-2 flex items-center justify-between">
                     <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--text-secondary)]">
@@ -245,14 +365,15 @@ export function SearchSheet() {
                     <button
                       type="button"
                       onClick={() => {
+                        useAnnouncementsFilterStore.getState().reset();
                         useAnnouncementsFilterStore
                           .getState()
-                          .setSearch(searchQuery);
+                          .setSearch(debouncedQuery);
                         goTo('/announcements');
                       }}
                       className="text-[11px] font-medium text-[var(--accent-blue)] hover:underline"
                     >
-                      All notices
+                      Open in Notices
                     </button>
                   </div>
                   <div className="space-y-1.5">
@@ -267,23 +388,25 @@ export function SearchSheet() {
                             .setSearch(ann.title);
                           goTo('/announcements');
                         }}
-                        className="flex w-full flex-col rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2 text-left text-xs transition-colors hover:border-[var(--accent-blue)]/50"
+                        className="flex w-full items-center justify-between gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2.5 text-left text-xs transition-colors hover:border-[var(--accent-blue)]/50"
                       >
-                        <span className="truncate font-medium text-[var(--text-primary)]">
-                          {ann.title}
-                        </span>
-                        <span className="mt-0.5 text-[11px] text-[var(--text-muted)]">
-                          {ann.department?.name ?? 'Company-Wide'} ·{' '}
-                          {ann.isPinned ? 'Pinned' : 'Notice'}
-                        </span>
+                        <div className="min-w-0">
+                          <p className="truncate font-medium text-[var(--text-primary)]">
+                            {ann.title}
+                          </p>
+                          <p className="mt-0.5 truncate text-[11px] text-[var(--text-muted)]">
+                            {ann.department?.name ?? 'Company-Wide'} ·{' '}
+                            {ann.isPinned ? 'Pinned' : 'Notice'}
+                          </p>
+                        </div>
+                        <ArrowRight className="h-3.5 w-3.5 shrink-0 text-[var(--text-muted)]" />
                       </button>
                     ))}
                   </div>
                 </div>
               )}
 
-              {/* Documents */}
-              {documents.length > 0 && (
+              {showDocuments && (
                 <div>
                   <div className="mb-2 flex items-center justify-between">
                     <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--text-secondary)]">
@@ -293,12 +416,15 @@ export function SearchSheet() {
                     <button
                       type="button"
                       onClick={() => {
-                        useDocumentsFilterStore.getState().setSearch(searchQuery);
+                        useDocumentsFilterStore.getState().reset();
+                        useDocumentsFilterStore
+                          .getState()
+                          .setSearch(debouncedQuery);
                         goTo('/documents');
                       }}
                       className="text-[11px] font-medium text-[var(--accent-blue)] hover:underline"
                     >
-                      All files
+                      Open in Documents
                     </button>
                   </div>
                   <div className="space-y-1.5">
@@ -313,7 +439,7 @@ export function SearchSheet() {
                             .setSearch(doc.title);
                           goTo('/documents');
                         }}
-                        className="flex w-full items-center justify-between gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2 text-left text-xs transition-colors hover:border-[var(--accent-blue)]/50"
+                        className="flex w-full items-center justify-between gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2.5 text-left text-xs transition-colors hover:border-[var(--accent-blue)]/50"
                       >
                         <div className="min-w-0">
                           <p className="truncate font-medium text-[var(--text-primary)]">
@@ -330,14 +456,20 @@ export function SearchSheet() {
                 </div>
               )}
 
-              {/* Departments */}
-              {departments.length > 0 && (
+              {showDepartments && (
                 <div>
                   <div className="mb-2 flex items-center justify-between">
                     <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--text-secondary)]">
                       <Building2 className="h-3.5 w-3.5" />
                       Departments
                     </span>
+                    <button
+                      type="button"
+                      onClick={() => goTo('/departments')}
+                      className="text-[11px] font-medium text-[var(--accent-blue)] hover:underline"
+                    >
+                      All departments
+                    </button>
                   </div>
                   <div className="grid grid-cols-2 gap-2">
                     {departments.map((dept) => (
@@ -351,39 +483,13 @@ export function SearchSheet() {
                             .setDepartmentId(dept.id);
                           goTo('/directory');
                         }}
-                        className="flex flex-col rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2 text-left text-xs transition-colors hover:border-[var(--accent-blue)]/50"
+                        className="flex flex-col rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2.5 text-left text-xs transition-colors hover:border-[var(--accent-blue)]/50"
                       >
                         <span className="truncate font-medium text-[var(--text-primary)]">
                           {dept.name}
                         </span>
                         <span className="mt-0.5 text-[11px] text-[var(--text-muted)] tabular-nums">
                           {dept.employeeCount} members
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* Quick Navigation */}
-              {matchingRoutes.length > 0 && (
-                <div>
-                  <div className="mb-2 text-xs font-semibold text-[var(--text-secondary)]">
-                    Pages
-                  </div>
-                  <div className="grid grid-cols-2 gap-2">
-                    {matchingRoutes.map((route) => (
-                      <button
-                        key={route.to}
-                        type="button"
-                        onClick={() => goTo(route.to)}
-                        className="flex flex-col rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2 text-left text-xs transition-colors hover:border-[var(--accent-blue)]/50"
-                      >
-                        <span className="font-medium text-[var(--text-primary)]">
-                          {route.label}
-                        </span>
-                        <span className="truncate text-[11px] text-[var(--text-muted)]">
-                          {route.hint}
                         </span>
                       </button>
                     ))}
