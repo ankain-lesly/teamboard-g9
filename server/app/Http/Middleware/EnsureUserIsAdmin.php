@@ -2,7 +2,6 @@
 
 namespace App\Http\Middleware;
 
-use App\Enums\UserRole;
 use App\Http\Responses\ApiResponse;
 use Closure;
 use Illuminate\Http\Request;
@@ -11,7 +10,7 @@ use Symfony\Component\HttpFoundation\Response;
 class EnsureUserIsAdmin
 {
     /**
-     * Restrict admin API routes to admin and master roles only.
+     * Restrict admin API routes to admin users only.
      */
     public function handle(Request $request, Closure $next): Response
     {
@@ -21,9 +20,7 @@ class EnsureUserIsAdmin
             return ApiResponse::error('Unauthenticated.', 401);
         }
 
-        $allowedRoles = [UserRole::Admin, UserRole::Master];
-
-        if (! in_array($user->role, $allowedRoles, true)) {
+        if (! $user->hasAdminAccess()) {
             return ApiResponse::error('Forbidden.', 403);
         }
 

@@ -4,30 +4,32 @@ namespace App\Models;
 
 use App\Enums\UserRole;
 use Database\Factories\UserFactory;
+use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
-use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
 
 /**
+ * @property string $id
+ * @property string $username
+ * @property string $email
  * @property UserRole $role
+ * @property bool $is_active
  */
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
-    use HasApiTokens, HasFactory, Notifiable;
+    use HasApiTokens, HasFactory, HasUlids, Notifiable;
 
     protected $fillable = [
         'username',
         'email',
         'password',
         'role',
-        'display_name',
-        'phone',
-        'address',
-        'country',
+        'is_active',
     ];
 
     protected $hidden = [
@@ -41,34 +43,27 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'role' => UserRole::class,
+            'is_active' => 'boolean',
         ];
     }
 
-    public function createdPackages(): HasMany
+    public function profile(): HasOne
     {
-        return $this->hasMany(Package::class, 'created_by_id');
+        return $this->hasOne(EmployeeProfile::class);
     }
 
-    /** @deprecated Use createdPackages() */
-    public function packages(): HasMany
+    public function announcements(): HasMany
     {
-        return $this->createdPackages();
+        return $this->hasMany(Announcement::class, 'author_id');
     }
 
-    public function packageParticipations(): BelongsToMany
+    public function documents(): HasMany
     {
-        return $this->belongsToMany(Package::class, 'package_participants')
-            ->withPivot('party_role')
-            ->withTimestamps();
-    }
-
-    public function quotes(): HasMany
-    {
-        return $this->hasMany(Quote::class);
+        return $this->hasMany(Document::class, 'uploaded_by_id');
     }
 
     public function hasAdminAccess(): bool
     {
-        return in_array($this->role, [UserRole::Admin, UserRole::Master], true);
+        return $this->role === UserRole::ADMIN;
     }
 }

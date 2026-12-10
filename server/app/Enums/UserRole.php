@@ -4,7 +4,7 @@ namespace App\Enums;
 
 enum UserRole: string
 {
-    case Admin = 'admin';
-    case Employee = 'employee';
-    case Viewer = 'viewer';
+    case ADMIN = 'admin';
+    case EMPLOYEE = 'employee';
+    case VIEWER = 'viewer';
 }

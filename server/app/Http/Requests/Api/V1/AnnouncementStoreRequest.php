@@ -4,7 +4,7 @@ namespace App\Http\Requests\Api\V1;
 
 use Illuminate\Foundation\Http\FormRequest;
 
-class ContactRequest extends FormRequest
+class AnnouncementStoreRequest extends FormRequest
 {
     public function authorize(): bool
     {
@@ -14,10 +14,9 @@ class ContactRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'name' => ['nullable', 'string'],
-            'email' => ['nullable', 'email'],
-            'subject' => ['nullable', 'string'],
-            'message' => ['nullable', 'string'],
+            'title' => ['required', 'string', 'max:255'],
+            'content' => ['required', 'string'],
+            'department_id' => ['nullable', 'ulid', 'exists:departments,id'],
         ];
     }
 }

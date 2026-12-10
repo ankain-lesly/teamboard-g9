@@ -18,6 +18,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Password;
+
 class AuthController extends Controller
 {
     public function register(RegisterRequest $request): JsonResponse
@@ -26,7 +27,8 @@ class AuthController extends Controller
             'username' => $request->string('username')->toString(),
             'email' => $request->string('email')->toString(),
             'password' => $request->string('password')->toString(),
-            'role' => UserRole::Employee,
+            'role' => UserRole::EMPLOYEE,
+            'is_active' => true,
         ]);
 
         $token = $user->createToken('api')->plainTextToken;
@@ -39,7 +41,7 @@ class AuthController extends Controller
 
     public function adminRegister(AdminRegisterRequest $request): JsonResponse
     {
-        $secret = config('test.test');
+        $secret = config('app.admin_registration_secret');
 
         if (! is_string($secret) || $secret === '') {
             return ApiResponse::error('Admin registration is not configured.', 503);
@@ -53,7 +55,8 @@ class AuthController extends Controller
             'username' => $request->string('username')->toString(),
             'email' => $request->string('email')->toString(),
             'password' => $request->string('password')->toString(),
-            'role' => UserRole::Admin,
+            'role' => UserRole::ADMIN,
+            'is_active' => true,
         ]);
 
         $token = $user->createToken('api')->plainTextToken;
@@ -72,6 +75,10 @@ class AuthController extends Controller
             return ApiResponse::error('Invalid login credentials.', 401);
         }
 
+        if (! $user->is_active) {
+            return ApiResponse::error('Account is deactivated.', 403);
+        }
+
         return $this->issueTokenResponse($user);
     }
 
@@ -81,6 +88,10 @@ class AuthController extends Controller
 
         if (! $user || ! Hash::check($request->string('password')->toString(), $user->password)) {
             return ApiResponse::error('Invalid login credentials.', 401);
+        }
+
+        if (! $user->is_active) {
+            return ApiResponse::error('Account is deactivated.', 403);
         }
 
         if (! $user->hasAdminAccess()) {
@@ -95,13 +106,13 @@ class AuthController extends Controller
         $email = $request->string('email')->toString();
         $user = User::query()->where('email', $email)->first();
 
-        if ($user?->hasAdminAccess()) {
+        if ($user?->hasAdminAccess() && $user->is_active) {
             $token = Password::createToken($user);
-            $resetUrl = rtrim((string) config('da.frontend_url'), '/')
+            $resetUrl = rtrim((string) config('app.frontend_url'), '/')
                 .'/reset-password?token='.urlencode($token)
                 .'&email='.urlencode($user->email);
 
-            // Mail::to($user->email)->send(new AdminPasswordReset($resetUrl, $user));
+            Mail::to($user->email)->send(new AdminPasswordReset($resetUrl, $user));
         }
 
         return ApiResponse::success(
@@ -155,5 +166,4 @@ class AuthController extends Controller
             'user' => new UserResource($user),
         ]);
     }
-
 }

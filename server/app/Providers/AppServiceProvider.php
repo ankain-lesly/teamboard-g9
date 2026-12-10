@@ -2,9 +2,9 @@
 
 namespace App\Providers;
 
-use Illuminate\Cache\RateLimiting\Limit;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\RateLimiter;
+use App\Enums\UserRole;
+use App\Models\User;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -22,10 +22,13 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        RateLimiter::for('translation', function (Request $request) {
-            $perMinute = (int) config('services.translation.rate_limit', 60);
-
-            return Limit::perMinute($perMinute)->by($request->ip());
-        });
+        // TeamBoard RBAC Gates
+        Gate::define('employee:manage', fn (User $user) => $user->role === UserRole::ADMIN);
+        Gate::define('employee:view', fn (User $user) => in_array($user->role, [UserRole::ADMIN, UserRole::EMPLOYEE], true));
+        Gate::define('announcement:create', fn (User $user) => in_array($user->role, [UserRole::ADMIN, UserRole::EMPLOYEE], true));
+        Gate::define('announcement:delete_any', fn (User $user) => $user->role === UserRole::ADMIN);
+        Gate::define('announcement:pin', fn (User $user) => $user->role === UserRole::ADMIN);
+        Gate::define('document:upload', fn (User $user) => in_array($user->role, [UserRole::ADMIN, UserRole::EMPLOYEE], true));
+        Gate::define('document:delete_any', fn (User $user) => $user->role === UserRole::ADMIN);
     }
 }

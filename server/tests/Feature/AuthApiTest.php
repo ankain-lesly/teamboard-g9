@@ -3,12 +3,12 @@
 namespace Tests\Feature;
 
 use App\Enums\UserRole;
-use App\Mail\AdminPasswordReset;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class AuthApiTest extends TestCase
@@ -30,13 +30,16 @@ class AuthApiTest extends TestCase
         $response = $this->postJson('/api/v1/auth/register', [
             'username' => 'testuser',
             'email' => 'test@example.com',
-            'password' => 'secret',
+            'password' => 'secret123',
         ]);
 
         $response->assertCreated()
             ->assertJsonPath('data.user.username', 'testuser')
             ->assertJsonPath('data.user.email', 'test@example.com')
-            ->assertJsonStructure(['data' => ['token', 'user' => ['id', 'username', 'email', 'role']]]);
+            ->assertJsonPath('data.user.is_active', true)
+            ->assertJsonStructure(['data' => ['token', 'user' => ['id', 'username', 'email', 'role', 'is_active']]]);
+
+        $this->assertTrue(Str::isUlid($response->json('data.user.id')));
     }
 
     public function test_admin_can_register_with_valid_invite_code(): void
@@ -56,7 +59,7 @@ class AuthApiTest extends TestCase
 
         $this->assertDatabaseHas('users', [
             'email' => 'newadmin@app.test',
-            'role' => UserRole::Admin->value,
+            'role' => UserRole::ADMIN->value,
         ]);
     }
 
@@ -98,6 +101,30 @@ class AuthApiTest extends TestCase
             ->assertJsonPath('data.user.username', $user->username);
     }
 
+    public function test_inactive_user_cannot_login(): void
+    {
+        $user = User::factory()->inactive()->create(['password' => 'secret']);
+
+        $this->postJson('/api/v1/auth/login', [
+            'email' => $user->email,
+            'password' => 'secret',
+        ])
+            ->assertForbidden()
+            ->assertJsonPath('message', 'Account is deactivated.');
+    }
+
+    public function test_inactive_admin_cannot_login(): void
+    {
+        $admin = User::factory()->admin()->inactive()->create(['password' => 'secret']);
+
+        $this->postJson('/api/v1/auth/admin/login', [
+            'email' => $admin->email,
+            'password' => 'secret',
+        ])
+            ->assertForbidden()
+            ->assertJsonPath('message', 'Account is deactivated.');
+    }
+
     public function test_admin_login_rejects_non_admin_user(): void
     {
         $user = User::factory()->create(['password' => 'secret']);
@@ -124,7 +151,7 @@ class AuthApiTest extends TestCase
     {
         Mail::fake();
 
-        $admin = User::factory()->admin()->create(['email' => 'admin@app.test']);
+        User::factory()->admin()->create(['email' => 'admin@app.test']);
         User::factory()->create(['email' => 'customer@app.test']);
 
         $this->postJson('/api/v1/auth/forgot-password', [
