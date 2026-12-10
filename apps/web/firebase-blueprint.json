@@ -1,0 +1,160 @@
+{
+  "entities": {
+    "DocumentCategory": {
+      "title": "DocumentCategory",
+      "description": "Shared document folder category in TeamBoard.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "visibility": {
+          "type": "string",
+          "enum": ["workspace"]
+        },
+        "createdById": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "name", "visibility", "createdById", "createdAt"]
+    },
+    "Document": {
+      "title": "Document",
+      "description": "Shared company document metadata linked to Cloud Storage.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "fileName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "fileUrl": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 2048
+        },
+        "storagePath": {
+          "type": "string",
+          "minLength": 22,
+          "maxLength": 512,
+          "pattern": "^teamboard-documents/[a-zA-Z0-9_\\-]+/.+$"
+        },
+        "mimeType": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 128
+        },
+        "fileSize": {
+          "type": "number"
+        },
+        "categoryId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "visibility": {
+          "type": "string",
+          "enum": ["workspace"]
+        },
+        "uploadedById": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "uploadedByName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "uploadedByRole": {
+          "type": "string",
+          "enum": ["ADMIN", "EMPLOYEE", "VIEWER"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "fileName",
+        "fileUrl",
+        "storagePath",
+        "mimeType",
+        "fileSize",
+        "categoryId",
+        "visibility",
+        "uploadedById",
+        "uploadedByName",
+        "uploadedByRole",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Admin": {
+      "title": "Admin",
+      "description": "Workspace administrator marker keyed by Firebase UID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/documentCategories/{categoryId}": {
+      "schema": { "$ref": "#/entities/DocumentCategory" },
+      "description": "Workspace document folder categories."
+    },
+    "/documents/{documentId}": {
+      "schema": { "$ref": "#/entities/Document" },
+      "description": "Shared company documents backed by Cloud Storage."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/Admin" },
+      "description": "Administrator role lookup documents."
+    }
+  }
+}

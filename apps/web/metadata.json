@@ -1,0 +1,6 @@
+{
+  "name": "FinSight Overview",
+  "description": "Responsive, accessible financial analytics dashboard with dark and light theme support, fluid typography, interactive charts, calendar tracking, and invoice management.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
