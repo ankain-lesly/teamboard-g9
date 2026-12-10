@@ -1,4 +1,6 @@
+import { del } from '@vercel/blob';
 import { handleUpload, type HandleUploadBody } from '@vercel/blob/client';
+import { Hono } from 'hono';
 
 const MAX_UPLOAD_BYTES = 52_428_800; // 50 MB
 
@@ -18,25 +20,27 @@ const ALLOWED_CONTENT_TYPES = [
   'image/gif',
 ];
 
-export async function POST(request: Request): Promise<Response> {
+const app = new Hono();
+
+app.post('/api/blob/upload', async (c) => {
   if (!process.env.BLOB_READ_WRITE_TOKEN) {
-    return Response.json(
+    return c.json(
       { error: 'BLOB_READ_WRITE_TOKEN is not configured on the server.' },
-      { status: 503 }
+      503
     );
   }
 
   let body: HandleUploadBody;
   try {
-    body = (await request.json()) as HandleUploadBody;
+    body = (await c.req.json()) as HandleUploadBody;
   } catch {
-    return Response.json({ error: 'Invalid JSON request body.' }, { status: 400 });
+    return c.json({ error: 'Invalid JSON request body.' }, 400);
   }
 
   try {
     const jsonResponse = await handleUpload({
       body,
-      request,
+      request: c.req.raw,
       onBeforeGenerateToken: async (pathname, clientPayload) => {
         if (!pathname.startsWith('teamboard-documents/')) {
           throw new Error('Invalid upload path.');
@@ -54,10 +58,42 @@ export async function POST(request: Request): Promise<Response> {
       },
     });
 
-    return Response.json(jsonResponse);
+    return c.json(jsonResponse);
   } catch (error) {
     const message =
       error instanceof Error ? error.message : 'Unable to process blob upload.';
-    return Response.json({ error: message }, { status: 400 });
+    return c.json({ error: message }, 400);
   }
-}
+});
+
+app.delete('/api/blob/delete', async (c) => {
+  if (!process.env.BLOB_READ_WRITE_TOKEN) {
+    return c.json(
+      { error: 'BLOB_READ_WRITE_TOKEN is not configured on the server.' },
+      503
+    );
+  }
+
+  let url: string | undefined;
+  try {
+    const body = (await c.req.json()) as { url?: string };
+    url = body.url;
+  } catch {
+    return c.json({ error: 'Invalid JSON request body.' }, 400);
+  }
+
+  if (!url || !url.includes('.blob.vercel-storage.com/')) {
+    return c.json({ error: 'A valid Vercel Blob URL is required.' }, 400);
+  }
+
+  try {
+    await del(url);
+    return c.json({ deleted: true });
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : 'Unable to delete blob.';
+    return c.json({ error: message }, 500);
+  }
+});
+
+export default app;

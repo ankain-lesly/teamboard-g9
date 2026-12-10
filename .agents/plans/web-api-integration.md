@@ -146,6 +146,6 @@ flowchart LR
 - [x] `GET /api/v1/document-categories` returns `document_count`; `GET /api/v1/documents` supports filters and returns `uploaded_by.profile`
 - [x] `apps/web/lib/api/documents.api.ts` uses live API + Vercel Blob (all `lib/api/*.api.ts` modules now live)
 - [x] Dedicated `apps/blob` service wired in `vercel.json` for `/api/blob/*`
-- [ ] Neon Postgres + Vercel Blob provisioned, migrated, and deployed on Vercel
+- [x] Neon Postgres + Vercel Blob provisioned, migrated, and deployed on Vercel
 - [x] Automated check: `cd apps/api && php artisan test` passes (37/37); `cd apps/web && npm run lint && npm run build` passes
 - [x] Manual check: Upload real PDF/image in `/documents` -> progress completes -> stored in Vercel Blob -> metadata persisted in PostgreSQL -> file opens/downloads -> delete removes both DB record and Blob object (verified locally; final cloud check after Neon + prod deploy)
