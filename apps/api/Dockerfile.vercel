@@ -1,0 +1,52 @@
+# syntax=docker/dockerfile:1
+
+FROM composer:2 AS vendor
+WORKDIR /app
+COPY composer.json composer.lock ./
+RUN composer install \
+    --no-dev \
+    --no-interaction \
+    --no-scripts \
+    --prefer-dist \
+    --optimize-autoloader
+
+FROM dunglas/frankenphp:1-php8.4-alpine
+
+# Install PostgreSQL PDO and runtime extensions
+RUN install-php-extensions \
+    pdo_pgsql \
+    pgsql \
+    opcache \
+    bcmath \
+    pcntl
+
+WORKDIR /app
+
+COPY . .
+COPY --from=vendor /app/vendor ./vendor
+
+# Ensure writable runtime directories and clear any stale local cache before discovery
+RUN rm -f bootstrap/cache/*.php \
+    && mkdir -p storage/framework/cache/data \
+    storage/framework/sessions \
+    storage/framework/views \
+    storage/logs \
+    bootstrap/cache \
+    && chmod -R 775 storage bootstrap/cache \
+    && php artisan package:discover --ansi
+
+# Vercel container Functions expect HTTP on port 80 (or $PORT)
+ENV SERVER_NAME=":80" \
+    CADDY_GLOBAL_OPTIONS="auto_https off" \
+    DOCUMENT_ROOT="/app/public" \
+    APP_ENV="production" \
+    APP_DEBUG="false" \
+    LOG_CHANNEL="stderr" \
+    DB_CONNECTION="pgsql" \
+    SESSION_DRIVER="database" \
+    CACHE_STORE="database" \
+    QUEUE_CONNECTION="database"
+
+EXPOSE 80
+
+CMD ["sh", "-c", "SERVER_NAME=\":${PORT:-80}\" frankenphp php-server --listen \":${PORT:-80}\" --root /app/public"]
