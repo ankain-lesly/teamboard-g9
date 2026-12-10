@@ -66,8 +66,18 @@ All seeded accounts use the password `password`:
 - **Web typecheck**: `cd apps/web && bun run lint` (or `npm run lint`)
 - **Web production build**: `cd apps/web && bun run build` (or `npm run build`)
 
-  ## Author & Repository
+## Author & Repository
 
-  - **Author:** Ankain Lesly ([@ankain-lesly](https://github.com/ankain-lesly))
-  - **Repository:** [https://github.com/ankain-lesly/teamboard-g9](https://github.com/ankain-lesly/teamboard-g9)
-  - **Live App:** [https://teamboard.leslychuo.me](https://teamboard.leslychuo.me)
+- **Author:** Ankain Lesly ([@ankain-lesly](https://github.com/ankain-lesly))
+- **Repository:** [https://github.com/ankain-lesly/teamboard-g9](https://github.com/ankain-lesly/teamboard-g9)
+- **Live App:** [https://teamboard.leslychuo.me](https://teamboard.leslychuo.me)
+
+### Participants
+
+| Name | Matriculation Number |
+| :--- | :--- |
+| Ankain Lesly Chuo | `UBa25PP0236` |
+| Chung Collins Ngveme | `UBa25PP223` |
+| Anye Wencelaus Tamasang | `UBa25PP234` |
+| Vuyof Bless Shwenyingong | `UBa25PP159` |
+| Cho Blaise Walla | `UBa25PP224` |

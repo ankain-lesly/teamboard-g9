@@ -48,3 +48,13 @@ The dev server runs on `http://localhost:3000`.
 
 - **Author:** Ankain Lesly ([@ankain-lesly](https://github.com/ankain-lesly))
 - **Repository:** [https://github.com/ankain-lesly/teamboard-g9](https://github.com/ankain-lesly/teamboard-g9)
+
+### Participants
+
+| Name | Matriculation Number |
+| :--- | :--- |
+| Ankain Lesly Chuo | `UBa25PP0236` |
+| Chung Collins Ngveme | `UBa25PP223` |
+| Anye Wencelaus Tamasang | `UBa25PP234` |
+| Vuyof Bless Shwenyingong | `UBa25PP159` |
+| Cho Blaise Walla | `UBa25PP224` |
