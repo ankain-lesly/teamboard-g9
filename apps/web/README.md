@@ -7,7 +7,7 @@ Frontend web application for TeamBoard built with **React 19**, **Vite 8**, **Ty
 - **Framework:** React 19 + TypeScript + Vite 8
 - **Styling & UI:** Tailwind CSS v4 (`@tailwindcss/vite`), Base UI (`@base-ui/react`), shadcn, Lucide Icons, Motion
 - **Routing & State:** `react-router-dom` v7, `zustand`, `@tanstack/react-query`
-- **Services / Integrations:** Firebase SDK / Firestore (being aligned with `apps/api` Laravel REST backend)
+- **Storage & Uploads:** Vercel Blob (`@vercel/blob` client uploads via `/api/blob/upload` & cleanup via `/api/blob/delete`)
 
 ## Project Structure
 

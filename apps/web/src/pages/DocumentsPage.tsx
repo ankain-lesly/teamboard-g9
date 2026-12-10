@@ -39,7 +39,7 @@ import {
 } from '@/components/ui/sheet';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
-  uploadFileToFirestoreStorage,
+  uploadFileToVercelBlob,
   useCreateDocumentCategoryMutation,
   useDeleteDocumentMutation,
   useDocumentCategoriesQuery,
@@ -254,9 +254,13 @@ export function DocumentsPage() {
     setUploadProgress(0);
 
     try {
-      const { storagePath, fileUrl } = await uploadFileToFirestoreStorage(
+      const { storagePath, fileUrl } = await uploadFileToVercelBlob(
         selectedFile,
-        setUploadProgress
+        {
+          userId: currentUser.id,
+          onProgress: setUploadProgress,
+          signal: controller.signal,
+        }
       );
 
       setUploadStage('saving');

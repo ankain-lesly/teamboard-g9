@@ -22,3 +22,4 @@
 - Keep Vite config (`copy-unbundled-src-assets` and `DISABLE_HMR` handling) intact.
 - Use TypeScript strict typing and run `tsc --noEmit` (`npm run lint` / `bun run lint`) and `build` to verify changes.
 - Target the Laravel API base URL `/api/v1` when wiring backend endpoints.
+- Document binary uploads go directly from browser to **Vercel Blob** (`@vercel/blob/client` via `api/blob/upload.ts`), returning the HTTPS `fileUrl` to store in `apps/api` (`POST /api/v1/documents`).
