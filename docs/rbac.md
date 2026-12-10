@@ -35,7 +35,7 @@ export function hasPermission(role: Role, action: string): boolean {
 
 | Name | Matriculation Number |
 | :--- | :--- |
-| Ankain Lesly Chuo | `UBa25PP0236` |
+| Ankain Lesly Chuo | `UBa25PP236` |
 | Chung Collins Ngveme | `UBa25PP223` |
 | Anye Wencelaus Tamasang | `UBa25PP234` |
 | Vuyof Bless Shwenyingong | `UBa25PP159` |
