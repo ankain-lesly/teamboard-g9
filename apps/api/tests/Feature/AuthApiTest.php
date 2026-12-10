@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Enums\UserRole;
+use App\Models\Department;
+use App\Models\EmployeeProfile;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
@@ -203,12 +205,69 @@ class AuthApiTest extends TestCase
 
     public function test_authenticated_user_can_fetch_profile(): void
     {
+        $department = Department::factory()->create(['name' => 'Engineering']);
         $user = User::factory()->create();
+        EmployeeProfile::factory()->create([
+            'user_id' => $user->id,
+            'first_name' => 'Jordan',
+            'last_name' => 'Doe',
+            'department_id' => $department->id,
+        ]);
 
         $response = $this->getJson('/api/v1/auth/me', $this->authHeaders($user));
 
         $response->assertOk()
-            ->assertJsonPath('data.email', $user->email);
+            ->assertJsonPath('data.email', $user->email)
+            ->assertJsonPath('data.profile.first_name', 'Jordan')
+            ->assertJsonPath('data.profile.department.name', 'Engineering');
+    }
+
+    public function test_authenticated_user_can_update_own_profile(): void
+    {
+        $department = Department::factory()->create(['name' => 'Design']);
+        $user = User::factory()->create();
+        EmployeeProfile::factory()->create([
+            'user_id' => $user->id,
+            'first_name' => 'Old',
+            'last_name' => 'Name',
+            'job_title' => 'Engineer',
+        ]);
+
+        $response = $this->patchJson('/api/v1/auth/me', [
+            'first_name' => 'Ada',
+            'last_name' => 'Lovelace',
+            'job_title' => 'Staff Engineer',
+            'phone' => '+1-555-0199',
+            'department_id' => $department->id,
+        ], $this->authHeaders($user));
+
+        $response->assertOk()
+            ->assertJsonPath('data.profile.first_name', 'Ada')
+            ->assertJsonPath('data.profile.job_title', 'Staff Engineer')
+            ->assertJsonPath('data.profile.department.id', $department->id);
+
+        $this->assertDatabaseHas('employee_profiles', [
+            'user_id' => $user->id,
+            'first_name' => 'Ada',
+            'job_title' => 'Staff Engineer',
+            'department_id' => $department->id,
+        ]);
+    }
+
+    public function test_viewer_cannot_update_profile_but_can_logout(): void
+    {
+        $viewer = User::factory()->viewer()->create();
+
+        $this->patchJson('/api/v1/auth/me', [
+            'first_name' => 'Nope',
+            'last_name' => 'Viewer',
+            'job_title' => 'Guest',
+        ], $this->authHeaders($viewer))
+            ->assertForbidden()
+            ->assertJsonPath('message', 'Access Restricted: Viewer accounts have read-only access and cannot modify data.');
+
+        $this->postJson('/api/v1/auth/logout', [], $this->authHeaders($viewer))
+            ->assertOk();
     }
 
     public function test_user_can_logout(): void

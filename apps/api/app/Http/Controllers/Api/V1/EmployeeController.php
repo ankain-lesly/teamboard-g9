@@ -2,23 +2,61 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\EmployeeStoreRequest;
 use App\Http\Requests\Api\V1\EmployeeUpdateRequest;
 use App\Http\Resources\Api\V1\EmployeeResource;
 use App\Models\EmployeeProfile;
+use App\Models\User;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 class EmployeeController extends Controller
 {
-    public function index(): JsonResponse
+    public function index(Request $request): JsonResponse
     {
         $this->authorize('employee:view');
 
-        $employees = EmployeeProfile::with(['user', 'department'])
+        $perPage = min(max($request->integer('per_page', 20), 1), 100);
+        $search = trim((string) $request->query('search', ''));
+        $departmentId = trim((string) $request->query('department_id', ''));
+        $role = trim((string) $request->query('role', ''));
+
+        $query = EmployeeProfile::query()->with(['user', 'department']);
+
+        if ($departmentId !== '' && $departmentId !== 'all') {
+            $query->where('department_id', $departmentId);
+        }
+
+        if ($role !== '') {
+            $query->whereHas('user', fn ($u) => $u->where('role', strtolower($role)));
+        }
+
+        if ($request->filled('is_active')) {
+            $isActive = filter_var($request->query('is_active'), FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
+            if ($isActive !== null) {
+                $query->whereHas('user', fn ($u) => $u->where('is_active', $isActive));
+            }
+        }
+
+        if ($search !== '') {
+            $needle = '%'.mb_strtolower($search).'%';
+            $query->where(function ($q) use ($needle) {
+                $q->whereRaw('LOWER(first_name) LIKE ?', [$needle])
+                    ->orWhereRaw('LOWER(last_name) LIKE ?', [$needle])
+                    ->orWhereRaw('LOWER(job_title) LIKE ?', [$needle])
+                    ->orWhereHas('user', fn ($u) => $u->whereRaw('LOWER(email) LIKE ?', [$needle]))
+                    ->orWhereHas('department', fn ($d) => $d->whereRaw('LOWER(name) LIKE ?', [$needle]));
+            });
+        }
+
+        $employees = $query
             ->orderBy('last_name')
             ->orderBy('first_name')
-            ->paginate(20);
+            ->paginate($perPage);
 
         return EmployeeResource::collection($employees)
             ->response()
@@ -29,7 +67,39 @@ class EmployeeController extends Controller
     {
         $this->authorize('employee:manage');
 
-        $employee = EmployeeProfile::create($request->validated());
+        $validated = $request->validated();
+
+        $employee = DB::transaction(function () use ($validated): EmployeeProfile {
+            $userId = $validated['user_id'] ?? null;
+
+            if (! $userId) {
+                $email = strtolower(trim($validated['email']));
+                $username = ! empty($validated['username'])
+                    ? trim($validated['username'])
+                    : $this->generateUniqueUsername($email);
+
+                $user = User::create([
+                    'username' => $username,
+                    'email' => $email,
+                    'password' => $validated['password'],
+                    'role' => $validated['role'] ?? UserRole::EMPLOYEE->value,
+                    'is_active' => true,
+                ]);
+
+                $userId = $user->id;
+            }
+
+            return EmployeeProfile::create([
+                'user_id' => $userId,
+                'first_name' => $validated['first_name'],
+                'last_name' => $validated['last_name'],
+                'job_title' => $validated['job_title'],
+                'phone' => $validated['phone'] ?? null,
+                'avatar_url' => $validated['avatar_url'] ?? null,
+                'department_id' => $validated['department_id'],
+            ]);
+        });
+
         $employee->load(['user', 'department']);
 
         return (new EmployeeResource($employee))
@@ -52,7 +122,32 @@ class EmployeeController extends Controller
     {
         $this->authorize('employee:manage');
 
-        $employee->update($request->validated());
+        $validated = $request->validated();
+
+        DB::transaction(function () use ($employee, $validated): void {
+            $profileFields = array_intersect_key($validated, array_flip([
+                'first_name',
+                'last_name',
+                'job_title',
+                'phone',
+                'avatar_url',
+                'department_id',
+            ]));
+
+            if ($profileFields !== []) {
+                $employee->update($profileFields);
+            }
+
+            $userFields = array_intersect_key($validated, array_flip([
+                'role',
+                'is_active',
+            ]));
+
+            if ($userFields !== [] && $employee->user) {
+                $employee->user->update($userFields);
+            }
+        });
+
         $employee->load(['user', 'department']);
 
         return (new EmployeeResource($employee))
@@ -64,9 +159,28 @@ class EmployeeController extends Controller
     {
         $this->authorize('employee:manage');
 
-        // Also delete the associated user if needed, or just the profile
         $employee->delete();
 
         return response()->json(null, 204);
+    }
+
+    private function generateUniqueUsername(string $email): string
+    {
+        $local = Str::before($email, '@');
+        $base = preg_replace('/[^a-z0-9_]/', '_', strtolower($local)) ?: 'user';
+        $base = trim(preg_replace('/_+/', '_', $base) ?? 'user', '_');
+        if (strlen($base) < 3) {
+            $base = str_pad($base, 3, '0');
+        }
+        $base = substr($base, 0, 16);
+
+        $candidate = $base;
+        $suffix = 1;
+        while (User::query()->where('username', $candidate)->exists()) {
+            $suffixStr = (string) $suffix++;
+            $candidate = substr($base, 0, 20 - strlen($suffixStr)).$suffixStr;
+        }
+
+        return $candidate;
     }
 }

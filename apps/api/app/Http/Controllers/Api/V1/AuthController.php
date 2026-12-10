@@ -9,6 +9,7 @@ use App\Http\Requests\Api\V1\ForgotPasswordRequest;
 use App\Http\Requests\Api\V1\LoginRequest;
 use App\Http\Requests\Api\V1\RegisterRequest;
 use App\Http\Requests\Api\V1\ResetPasswordRequest;
+use App\Http\Requests\Api\V1\UpdateProfileRequest;
 use App\Http\Resources\Api\V1\UserResource;
 use App\Http\Responses\ApiResponse;
 use App\Mail\AdminPasswordReset;
@@ -31,6 +32,7 @@ class AuthController extends Controller
             'is_active' => true,
         ]);
 
+        $user->load('profile.department');
         $token = $user->createToken('api')->plainTextToken;
 
         return ApiResponse::success([
@@ -59,6 +61,7 @@ class AuthController extends Controller
             'is_active' => true,
         ]);
 
+        $user->load('profile.department');
         $token = $user->createToken('api')->plainTextToken;
 
         return ApiResponse::success([
@@ -139,7 +142,37 @@ class AuthController extends Controller
 
     public function me(Request $request): JsonResponse
     {
-        return ApiResponse::success(new UserResource($request->user()));
+        $user = $request->user()->load('profile.department');
+
+        return ApiResponse::success(new UserResource($user));
+    }
+
+    public function updateProfile(UpdateProfileRequest $request): JsonResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+        $profile = $user->profile;
+
+        if (! $profile) {
+            return ApiResponse::error('No employee profile associated with this account.', 404);
+        }
+
+        $validated = $request->validated();
+        $updates = [
+            'first_name' => $validated['first_name'],
+            'last_name' => $validated['last_name'],
+            'job_title' => $validated['job_title'],
+            'phone' => $validated['phone'] ?? null,
+        ];
+
+        if (! empty($validated['department_id'])) {
+            $updates['department_id'] = $validated['department_id'];
+        }
+
+        $profile->update($updates);
+        $user->load('profile.department');
+
+        return ApiResponse::success(new UserResource($user), 'Profile updated successfully.');
     }
 
     public function logout(Request $request): JsonResponse
@@ -159,6 +192,7 @@ class AuthController extends Controller
 
     private function issueTokenResponse(User $user): JsonResponse
     {
+        $user->load('profile.department');
         $token = $user->createToken('api')->plainTextToken;
 
         return ApiResponse::success([

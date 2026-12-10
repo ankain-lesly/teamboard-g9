@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, Eye, EyeOff } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -15,10 +15,15 @@ export function ResetPasswordPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const showToast = useUiStore((s) => s.showToast);
+  const [searchParams] = useSearchParams();
   const state = location.state as ResetLocationState | null;
 
-  const [email, setEmail] = useState(state?.email ?? '');
-  const [token, setToken] = useState(state?.token ?? '');
+  const [email, setEmail] = useState(
+    searchParams.get('email') ?? state?.email ?? ''
+  );
+  const [token, setToken] = useState(
+    searchParams.get('token') ?? state?.token ?? ''
+  );
   const [password, setPassword] = useState('');
   const [passwordConfirmation, setPasswordConfirmation] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -92,7 +97,7 @@ export function ResetPasswordPage() {
             type="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            placeholder="emma.pars@gmail.com"
+            placeholder="example@email.com"
             className="h-9 rounded-xl border-[var(--border-card)] bg-[var(--bg-card)] text-xs"
             required
           />
@@ -129,7 +134,7 @@ export function ResetPasswordPage() {
               autoComplete="new-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              placeholder="Minimum 6 characters"
+              placeholder="Minimum 8 characters"
               className="h-9 rounded-xl border-[var(--border-card)] bg-[var(--bg-card)] pr-9 text-xs"
               required
             />

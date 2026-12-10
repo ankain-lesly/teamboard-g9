@@ -105,7 +105,7 @@ export function LoginPage() {
               autoComplete="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="emma.pars@gmail.com"
+              placeholder="example@email.com"
               className="h-10 rounded-xl border-[var(--border-card)] bg-[var(--bg-card)] pl-10 text-xs"
               required
             />

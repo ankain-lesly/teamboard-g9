@@ -14,6 +14,8 @@ class DepartmentResource extends JsonResource
             'id' => $this->id,
             'name' => $this->name,
             'description' => $this->description,
+            'employee_count' => $this->whenCounted('employees'),
+            'announcement_count' => $this->whenCounted('announcements'),
             'created_at' => $this->created_at,
             'updated_at' => $this->updated_at,
         ];

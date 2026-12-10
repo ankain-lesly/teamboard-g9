@@ -2,7 +2,9 @@
 
 namespace App\Http\Requests\Api\V1;
 
+use App\Enums\UserRole;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class EmployeeUpdateRequest extends FormRequest
 {
@@ -20,6 +22,8 @@ class EmployeeUpdateRequest extends FormRequest
             'phone' => ['nullable', 'string', 'max:50'],
             'avatar_url' => ['nullable', 'url', 'max:1024'],
             'department_id' => ['sometimes', 'required', 'ulid', 'exists:departments,id'],
+            'role' => ['sometimes', Rule::enum(UserRole::class)],
+            'is_active' => ['sometimes', 'boolean'],
         ];
     }
 }

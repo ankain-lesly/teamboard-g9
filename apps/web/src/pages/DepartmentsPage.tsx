@@ -79,6 +79,13 @@ export function DepartmentsPage() {
           setDialogOpen(false);
           showToast(`Created department "${name.trim()}"`);
         },
+        onError: (err) => {
+          setFormError(
+            err instanceof Error
+              ? err.message
+              : 'Unable to create department.'
+          );
+        },
       }
     );
   }

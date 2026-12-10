@@ -15,7 +15,7 @@ export function ForgotPasswordPage() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [sentInfo, setSentInfo] = useState<{
     email: string;
-    resetToken: string;
+    message: string;
   } | null>(null);
 
   const forgotMutation = useForgotPasswordMutation();
@@ -64,14 +64,10 @@ export function ForgotPasswordPage() {
             <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#22C55E]" />
             <div className="space-y-1 text-xs">
               <p className="font-semibold text-[var(--text-primary)]">
-                Reset code ready for {sentInfo.email}
+                Reset instructions sent
               </p>
               <p className="text-[var(--text-secondary)]">
-                In this simulated workspace, use the verification code below on
-                the next screen:
-              </p>
-              <p className="pt-1 font-mono text-sm font-semibold text-[var(--accent-blue)] tabular-nums">
-                {sentInfo.resetToken}
+                {sentInfo.message}
               </p>
             </div>
           </div>
@@ -82,13 +78,12 @@ export function ForgotPasswordPage() {
               navigate('/reset-password', {
                 state: {
                   email: sentInfo.email,
-                  token: sentInfo.resetToken,
                 },
               })
             }
             className="h-10 w-full rounded-full bg-[var(--accent-blue)] text-xs font-semibold text-white hover:bg-[var(--accent-blue-strong)]"
           >
-            <span>Continue to reset password</span>
+            <span>Have a reset token? Continue</span>
             <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
           </Button>
         </div>
@@ -120,7 +115,7 @@ export function ForgotPasswordPage() {
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="emma.pars@gmail.com"
+                placeholder="example@email.com"
                 className="h-10 rounded-xl border-[var(--border-card)] bg-[var(--bg-card)] pl-10 text-xs"
                 required
               />

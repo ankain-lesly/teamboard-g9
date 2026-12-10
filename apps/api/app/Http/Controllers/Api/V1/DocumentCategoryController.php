@@ -7,12 +7,18 @@ use App\Http\Requests\Api\V1\DocumentCategoryStoreRequest;
 use App\Http\Resources\Api\V1\DocumentCategoryResource;
 use App\Models\DocumentCategory;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 
 class DocumentCategoryController extends Controller
 {
-    public function index(): JsonResponse
+    public function index(Request $request): JsonResponse
     {
-        $categories = DocumentCategory::orderBy('name')->paginate(20);
+        $perPage = min(max($request->integer('per_page', 20), 1), 100);
+
+        $categories = DocumentCategory::query()
+            ->withCount('documents')
+            ->orderBy('name')
+            ->paginate($perPage);
 
         return DocumentCategoryResource::collection($categories)
             ->response()
@@ -24,6 +30,7 @@ class DocumentCategoryController extends Controller
         $this->authorize('employee:manage');
 
         $category = DocumentCategory::create($request->validated());
+        $category->loadCount('documents');
 
         return (new DocumentCategoryResource($category))
             ->response()

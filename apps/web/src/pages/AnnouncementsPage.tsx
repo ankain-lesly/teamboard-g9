@@ -158,18 +158,37 @@ export function AnnouncementsPage() {
           setComposeOpen(false);
           showToast('Announcement published to notice board');
         },
+        onError: (err) => {
+          setFormError(
+            err instanceof Error
+              ? err.message
+              : 'Unable to publish announcement.'
+          );
+        },
       }
     );
   }
 
   function handleTogglePin(ann: AnnouncementWithRelations) {
-    togglePin.mutate(ann.id, {
-      onSuccess: () => {
-        showToast(
-          ann.isPinned ? 'Unpinned announcement' : 'Pinned announcement to top'
-        );
-      },
-    });
+    const nextPinned = !ann.isPinned;
+    togglePin.mutate(
+      { id: ann.id, isPinned: nextPinned },
+      {
+        onSuccess: () => {
+          showToast(
+            nextPinned ? 'Pinned announcement to top' : 'Unpinned announcement'
+          );
+        },
+        onError: (err) => {
+          showToast(
+            err instanceof Error
+              ? err.message
+              : 'Unable to update pin state.',
+            'info'
+          );
+        },
+      }
+    );
   }
 
   function handleDelete(id: string) {
@@ -178,6 +197,14 @@ export function AnnouncementsPage() {
         setConfirmDeleteId(null);
         if (selectedId === id) setSelectedId(null);
         showToast('Announcement removed', 'info');
+      },
+      onError: (err) => {
+        showToast(
+          err instanceof Error
+            ? err.message
+            : 'Unable to delete announcement.',
+          'info'
+        );
       },
     });
   }

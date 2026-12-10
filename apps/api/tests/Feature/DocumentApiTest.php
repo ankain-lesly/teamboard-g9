@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Document;
 use App\Models\DocumentCategory;
+use App\Models\EmployeeProfile;
 use App\Models\User;
 use Tests\TestCase;
 
@@ -37,6 +38,54 @@ class DocumentApiTest extends TestCase
         // Uploader can delete own document
         $this->deleteJson("/api/v1/documents/{$docId}", [], $this->authHeaders($employee))
             ->assertNoContent();
+    }
+
+    public function test_documents_and_categories_support_counts_uploader_profile_and_filters(): void
+    {
+        $admin = User::factory()->admin()->create();
+        EmployeeProfile::factory()->create([
+            'user_id' => $admin->id,
+            'first_name' => 'Alex',
+            'last_name' => 'Morgan',
+        ]);
+
+        $policies = DocumentCategory::factory()->create(['name' => 'Policies']);
+        $templates = DocumentCategory::factory()->create(['name' => 'Templates']);
+
+        Document::factory()->create([
+            'title' => 'Employee Handbook',
+            'file_name' => 'handbook.pdf',
+            'mime_type' => 'application/pdf',
+            'category_id' => $policies->id,
+            'uploaded_by_id' => $admin->id,
+        ]);
+        Document::factory()->create([
+            'title' => 'Budget Sheet',
+            'file_name' => 'budget.csv',
+            'mime_type' => 'text/csv',
+            'category_id' => $templates->id,
+            'uploaded_by_id' => $admin->id,
+        ]);
+
+        $this->getJson('/api/v1/document-categories', $this->authHeaders($admin))
+            ->assertOk()
+            ->assertJsonPath('data.0.name', 'Policies')
+            ->assertJsonPath('data.0.document_count', 1);
+
+        $this->getJson("/api/v1/documents?category_id={$policies->id}", $this->authHeaders($admin))
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.uploaded_by.profile.first_name', 'Alex');
+
+        $this->getJson('/api/v1/documents?mime_type=sheet', $this->authHeaders($admin))
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.title', 'Budget Sheet');
+
+        $this->getJson('/api/v1/documents?search=handbook', $this->authHeaders($admin))
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.title', 'Employee Handbook');
     }
 
     public function test_admin_can_delete_any_document(): void

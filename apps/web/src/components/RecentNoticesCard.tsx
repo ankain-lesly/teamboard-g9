@@ -116,13 +116,23 @@ export function RecentNoticesCard({
   }
 
   function handleTogglePin(notice: AnnouncementWithRelations) {
-    togglePin.mutate(notice.id, {
-      onSuccess: () => {
-        showToast(
-          notice.isPinned ? 'Unpinned notice' : 'Pinned notice to top'
-        );
-      },
-    });
+    const nextPinned = !notice.isPinned;
+    togglePin.mutate(
+      { id: notice.id, isPinned: nextPinned },
+      {
+        onSuccess: () => {
+          showToast(
+            nextPinned ? 'Pinned notice to top' : 'Unpinned notice'
+          );
+        },
+        onError: (err) => {
+          showToast(
+            err instanceof Error ? err.message : 'Unable to update pin state.',
+            'info'
+          );
+        },
+      }
+    );
   }
 
   if (isLoading) {

@@ -1,42 +1,17 @@
 import { create } from 'zustand';
 import { useShallow } from 'zustand/react/shallow';
 import { AuthUser, Department, Role } from '@/lib/types';
-import { USER_PROFILE } from '../data/dashboardData';
 
 const SESSION_STORAGE_KEY = 'teamboard_auth_session';
 
-const DEFAULT_DEPARTMENT: Department = {
-  id: 'dept-ops',
-  name: 'Operations & Finance',
-  description: 'Financial planning, procurement, and internal operations.',
-};
-
-const INITIAL_AUTH_USER: AuthUser = {
-  id: 'usr-emma',
-  email: USER_PROFILE.email,
-  role: Role.ADMIN,
-  isActive: true,
-  createdAt: '2025-01-15T09:00:00.000Z',
-  updatedAt: '2026-12-01T10:30:00.000Z',
-  profile: {
-    id: 'emp-emma',
-    firstName: 'Emma',
-    lastName: 'Parson',
-    jobTitle: 'Finance Lead',
-    phone: '+1 (415) 555-0142',
-    avatarUrl: USER_PROFILE.avatarUrl,
-    userId: 'usr-emma',
-    departmentId: DEFAULT_DEPARTMENT.id,
-    user: {
-      id: 'usr-emma',
-      email: USER_PROFILE.email,
-      role: Role.ADMIN,
-      isActive: true,
-      createdAt: '2025-01-15T09:00:00.000Z',
-      updatedAt: '2026-12-01T10:30:00.000Z',
-    },
-    department: DEFAULT_DEPARTMENT,
-  },
+const EMPTY_AUTH_USER: AuthUser = {
+  id: '',
+  email: '',
+  role: Role.VIEWER,
+  isActive: false,
+  createdAt: '',
+  updatedAt: '',
+  profile: null,
 };
 
 interface PersistedSession {
@@ -92,7 +67,7 @@ interface SessionState {
 export const useSessionStore = create<SessionState>((set) => ({
   isAuthenticated: Boolean(initialPersisted),
   token: initialPersisted?.token ?? null,
-  currentUser: initialPersisted?.user ?? INITIAL_AUTH_USER,
+  currentUser: initialPersisted?.user ?? EMPTY_AUTH_USER,
   loginSession: (user, token) => {
     writePersistedSession({ user, token });
     set({
@@ -106,6 +81,7 @@ export const useSessionStore = create<SessionState>((set) => ({
     set({
       isAuthenticated: false,
       token: null,
+      currentUser: EMPTY_AUTH_USER,
     });
   },
   setCurrentUser: (user) =>

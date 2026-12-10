@@ -198,6 +198,11 @@ export function DirectoryPage() {
             setFormDialogOpen(false);
             showToast(`Added ${firstName.trim()} ${lastName.trim()} to directory`);
           },
+          onError: (err) => {
+            setFormError(
+              err instanceof Error ? err.message : 'Unable to add employee.'
+            );
+          },
         }
       );
     } else {
@@ -220,18 +225,35 @@ export function DirectoryPage() {
               `Updated ${firstName.trim()} ${lastName.trim()}'s profile`
             );
           },
+          onError: (err) => {
+            setFormError(
+              err instanceof Error ? err.message : 'Unable to update employee.'
+            );
+          },
         }
       );
     }
   }
 
   function handleToggleActive(emp: EmployeeWithRelations) {
-    const nextLabel = emp.user.isActive ? 'Deactivated' : 'Reactivated';
-    toggleActive.mutate(emp.id, {
-      onSuccess: () => {
-        showToast(`${nextLabel} ${emp.firstName} ${emp.lastName}`);
-      },
-    });
+    const nextActive = !emp.user.isActive;
+    const nextLabel = nextActive ? 'Reactivated' : 'Deactivated';
+    toggleActive.mutate(
+      { id: emp.id, isActive: nextActive },
+      {
+        onSuccess: () => {
+          showToast(`${nextLabel} ${emp.firstName} ${emp.lastName}`);
+        },
+        onError: (err) => {
+          showToast(
+            err instanceof Error
+              ? err.message
+              : 'Unable to update employee status.',
+            'info'
+          );
+        },
+      }
+    );
   }
 
   const activeDepartmentName =

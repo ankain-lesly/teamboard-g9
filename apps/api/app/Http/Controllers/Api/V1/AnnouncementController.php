@@ -8,15 +8,46 @@ use App\Http\Requests\Api\V1\AnnouncementStoreRequest;
 use App\Http\Resources\Api\V1\AnnouncementResource;
 use App\Models\Announcement;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 
 class AnnouncementController extends Controller
 {
-    public function index(): JsonResponse
+    public function index(Request $request): JsonResponse
     {
-        $announcements = Announcement::with(['author', 'department'])
+        $perPage = min(max($request->integer('per_page', 20), 1), 100);
+        $search = trim((string) $request->query('search', ''));
+        $departmentId = trim((string) $request->query('department_id', ''));
+
+        $query = Announcement::query()->with(['author.profile', 'department']);
+
+        if ($departmentId === 'company-wide') {
+            $query->whereNull('department_id');
+        } elseif ($departmentId !== '' && $departmentId !== 'all') {
+            $query->where('department_id', $departmentId);
+        }
+
+        if ($request->filled('pinned_only')) {
+            $pinnedOnly = filter_var($request->query('pinned_only'), FILTER_VALIDATE_BOOLEAN);
+            if ($pinnedOnly) {
+                $query->where('is_pinned', true);
+            }
+        }
+
+        if ($search !== '') {
+            $needle = '%'.mb_strtolower($search).'%';
+            $query->where(function ($q) use ($needle) {
+                $q->whereRaw('LOWER(title) LIKE ?', [$needle])
+                    ->orWhereRaw('LOWER(content) LIKE ?', [$needle])
+                    ->orWhereHas('author', fn ($a) => $a->whereRaw('LOWER(email) LIKE ?', [$needle])
+                        ->orWhereHas('profile', fn ($p) => $p->whereRaw('LOWER(first_name) LIKE ?', [$needle])
+                            ->orWhereRaw('LOWER(last_name) LIKE ?', [$needle])));
+            });
+        }
+
+        $announcements = $query
             ->orderByDesc('is_pinned')
             ->orderByDesc('created_at')
-            ->paginate(20);
+            ->paginate($perPage);
 
         return AnnouncementResource::collection($announcements)
             ->response()
@@ -35,7 +66,7 @@ class AnnouncementController extends Controller
             ]
         ));
 
-        $announcement->load(['author', 'department']);
+        $announcement->load(['author.profile', 'department']);
 
         return (new AnnouncementResource($announcement))
             ->response()
@@ -44,7 +75,7 @@ class AnnouncementController extends Controller
 
     public function show(Announcement $announcement): JsonResponse
     {
-        $announcement->load(['author', 'department']);
+        $announcement->load(['author.profile', 'department']);
 
         return (new AnnouncementResource($announcement))
             ->response()
@@ -56,7 +87,7 @@ class AnnouncementController extends Controller
         $this->authorize('update', $announcement);
 
         $announcement->update($request->validated());
-        $announcement->load(['author', 'department']);
+        $announcement->load(['author.profile', 'department']);
 
         return (new AnnouncementResource($announcement))
             ->response()
@@ -77,7 +108,7 @@ class AnnouncementController extends Controller
         $this->authorize('announcement:pin');
 
         $announcement->update(['is_pinned' => $request->boolean('is_pinned')]);
-        $announcement->load(['author', 'department']);
+        $announcement->load(['author.profile', 'department']);
 
         return (new AnnouncementResource($announcement))
             ->response()

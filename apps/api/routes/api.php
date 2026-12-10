@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\V1\DepartmentController;
 use App\Http\Controllers\Api\V1\DocumentCategoryController;
 use App\Http\Controllers\Api\V1\DocumentController;
 use App\Http\Controllers\Api\V1\EmployeeController;
+use App\Http\Controllers\Api\V1\FeedbackController;
 use Illuminate\Support\Facades\Route;
 
 // Public auth routes
@@ -20,57 +21,65 @@ Route::prefix('auth')->group(function () {
 
     Route::middleware('auth:sanctum')->group(function () {
         Route::get('/me', [AuthController::class, 'me']);
+        Route::patch('/me', [AuthController::class, 'updateProfile'])->middleware('writable');
         Route::post('/logout', [AuthController::class, 'logout']);
     });
 });
 
 // Protected routes (require authentication)
 Route::middleware('auth:sanctum')->group(function () {
-    Route::get('/dashboard/stats', [DashboardController::class, 'stats']);
+    // Feedback (Viewers are allowed to view and submit feedback)
+    Route::get('feedback', [FeedbackController::class, 'index']);
+    Route::post('feedback', [FeedbackController::class, 'store']);
 
-    // Employee Directory
-    Route::apiResource('employees', EmployeeController::class)
-        ->only(['index', 'show'])
-        ->middleware('can:employee:view');
-    Route::apiResource('employees', EmployeeController::class)
-        ->only(['store', 'update', 'destroy'])
-        ->middleware('can:employee:manage');
+    // Workspace resources (Viewers are read-only; all mutations blocked by `writable`)
+    Route::middleware('writable')->group(function () {
+        Route::get('/dashboard/stats', [DashboardController::class, 'stats']);
 
-    // Departments
-    Route::apiResource('departments', DepartmentController::class)
-        ->only(['index']);
-    Route::post('departments', [DepartmentController::class, 'store'])
-        ->middleware('can:employee:manage');
+        // Employee Directory
+        Route::apiResource('employees', EmployeeController::class)
+            ->only(['index', 'show'])
+            ->middleware('can:employee:view');
+        Route::apiResource('employees', EmployeeController::class)
+            ->only(['store', 'update', 'destroy'])
+            ->middleware('can:employee:manage');
 
-    // Announcements
-    Route::apiResource('announcements', AnnouncementController::class)
-        ->only(['index', 'show']);
-    Route::apiResource('announcements', AnnouncementController::class)
-        ->only(['store'])
-        ->middleware('can:announcement:create');
-    Route::match(['put', 'patch'], 'announcements/{announcement}', [AnnouncementController::class, 'update'])
-        ->name('announcements.update')
-        ->middleware('can:update,announcement');
-    Route::delete('announcements/{announcement}', [AnnouncementController::class, 'destroy'])
-        ->name('announcements.destroy')
-        ->middleware('can:delete,announcement');
-    Route::patch('announcements/{announcement}/pin', [AnnouncementController::class, 'pin'])
-        ->name('announcements.pin')
-        ->middleware('can:announcement:pin');
+        // Departments
+        Route::apiResource('departments', DepartmentController::class)
+            ->only(['index']);
+        Route::post('departments', [DepartmentController::class, 'store'])
+            ->middleware('can:employee:manage');
 
-    // Documents
-    Route::apiResource('documents', DocumentController::class)
-        ->only(['index', 'show']);
-    Route::apiResource('documents', DocumentController::class)
-        ->only(['store'])
-        ->middleware('can:document:upload');
-    Route::delete('documents/{document}', [DocumentController::class, 'destroy'])
-        ->name('documents.destroy')
-        ->middleware('can:delete,document');
+        // Announcements
+        Route::apiResource('announcements', AnnouncementController::class)
+            ->only(['index', 'show']);
+        Route::apiResource('announcements', AnnouncementController::class)
+            ->only(['store'])
+            ->middleware('can:announcement:create');
+        Route::match(['put', 'patch'], 'announcements/{announcement}', [AnnouncementController::class, 'update'])
+            ->name('announcements.update')
+            ->middleware('can:update,announcement');
+        Route::delete('announcements/{announcement}', [AnnouncementController::class, 'destroy'])
+            ->name('announcements.destroy')
+            ->middleware('can:delete,announcement');
+        Route::patch('announcements/{announcement}/pin', [AnnouncementController::class, 'pin'])
+            ->name('announcements.pin')
+            ->middleware('can:announcement:pin');
 
-    // Document Categories
-    Route::apiResource('document-categories', DocumentCategoryController::class)
-        ->only(['index']);
-    Route::post('document-categories', [DocumentCategoryController::class, 'store'])
-        ->middleware('can:employee:manage');
+        // Documents
+        Route::apiResource('documents', DocumentController::class)
+            ->only(['index', 'show']);
+        Route::apiResource('documents', DocumentController::class)
+            ->only(['store'])
+            ->middleware('can:document:upload');
+        Route::delete('documents/{document}', [DocumentController::class, 'destroy'])
+            ->name('documents.destroy')
+            ->middleware('can:delete,document');
+
+        // Document Categories
+        Route::apiResource('document-categories', DocumentCategoryController::class)
+            ->only(['index']);
+        Route::post('document-categories', [DocumentCategoryController::class, 'store'])
+            ->middleware('can:employee:manage');
+    });
 });

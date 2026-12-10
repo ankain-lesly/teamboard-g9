@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Announcement;
 use App\Models\Department;
+use App\Models\EmployeeProfile;
 use App\Models\User;
 use Tests\TestCase;
 
@@ -25,6 +26,49 @@ class AnnouncementApiTest extends TestCase
             ->assertJsonPath('data.title', 'Sprint Demo')
             ->assertJsonPath('data.is_pinned', false)
             ->assertJsonPath('data.author.id', $employee->id);
+    }
+
+    public function test_announcements_include_author_profile_and_support_filters(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $eng = Department::factory()->create(['name' => 'Engineering']);
+
+        EmployeeProfile::factory()->create([
+            'user_id' => $admin->id,
+            'first_name' => 'Alex',
+            'last_name' => 'Morgan',
+            'department_id' => $eng->id,
+        ]);
+
+        Announcement::factory()->pinned()->create([
+            'title' => 'Company All Hands',
+            'content' => 'Quarterly roadmap review.',
+            'author_id' => $admin->id,
+            'department_id' => null,
+        ]);
+
+        Announcement::factory()->create([
+            'title' => 'Deploy Freeze',
+            'content' => 'No Friday deploys.',
+            'author_id' => $admin->id,
+            'department_id' => $eng->id,
+        ]);
+
+        $this->getJson('/api/v1/announcements?department_id=company-wide', $this->authHeaders($admin))
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.title', 'Company All Hands')
+            ->assertJsonPath('data.0.author.profile.first_name', 'Alex');
+
+        $this->getJson('/api/v1/announcements?pinned_only=true', $this->authHeaders($admin))
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.is_pinned', true);
+
+        $this->getJson('/api/v1/announcements?search=freeze', $this->authHeaders($admin))
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.title', 'Deploy Freeze');
     }
 
     public function test_author_and_admin_can_update_and_delete_but_other_employees_cannot(): void

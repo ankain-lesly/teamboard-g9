@@ -6,8 +6,7 @@
 
 ---
 
- the model ids are using normal id, use laravel luid or uuid or cuid instead of id. Then
-  verify the schemas again and the auth flow to ensure the consume same input
+- inspect RBAC -> viewers can view but cannot perform any mutatoins
 
-
-  Cloud Storage rejected the upload. Verify Firebase Storage is enabled and Storage rules allow authenticated uploads.
+cd apps\api
+& "C:\Users\Dev Lee\.config\herd\bin\php84\php.exe" artisan serve --host=127.0.0.1 --port=8000

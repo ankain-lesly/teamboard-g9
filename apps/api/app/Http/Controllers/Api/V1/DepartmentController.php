@@ -7,12 +7,21 @@ use App\Http\Requests\Api\V1\DepartmentStoreRequest;
 use App\Http\Resources\Api\V1\DepartmentResource;
 use App\Models\Department;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 
 class DepartmentController extends Controller
 {
-    public function index(): JsonResponse
+    public function index(Request $request): JsonResponse
     {
-        $departments = Department::orderBy('name')->paginate(20);
+        $perPage = min(max($request->integer('per_page', 20), 1), 100);
+
+        $departments = Department::query()
+            ->withCount([
+                'employees' => fn ($q) => $q->whereHas('user', fn ($u) => $u->where('is_active', true)),
+                'announcements',
+            ])
+            ->orderBy('name')
+            ->paginate($perPage);
 
         return DepartmentResource::collection($departments)
             ->response()
@@ -24,6 +33,10 @@ class DepartmentController extends Controller
         $this->authorize('employee:manage');
 
         $department = Department::create($request->validated());
+        $department->loadCount([
+            'employees' => fn ($q) => $q->whereHas('user', fn ($u) => $u->where('is_active', true)),
+            'announcements',
+        ]);
 
         return (new DepartmentResource($department))
             ->response()

@@ -24,7 +24,7 @@ class AppServiceProvider extends ServiceProvider
     {
         // TeamBoard RBAC Gates
         Gate::define('employee:manage', fn (User $user) => $user->role === UserRole::ADMIN);
-        Gate::define('employee:view', fn (User $user) => in_array($user->role, [UserRole::ADMIN, UserRole::EMPLOYEE], true));
+        Gate::define('employee:view', fn (User $user) => in_array($user->role, [UserRole::ADMIN, UserRole::EMPLOYEE, UserRole::VIEWER], true));
         Gate::define('announcement:create', fn (User $user) => in_array($user->role, [UserRole::ADMIN, UserRole::EMPLOYEE], true));
         Gate::define('announcement:delete_any', fn (User $user) => $user->role === UserRole::ADMIN);
         Gate::define('announcement:pin', fn (User $user) => $user->role === UserRole::ADMIN);

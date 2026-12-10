@@ -7,6 +7,7 @@ use App\Models\Department;
 use App\Models\Document;
 use App\Models\DocumentCategory;
 use App\Models\EmployeeProfile;
+use App\Models\Feedback;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Tests\TestCase;
@@ -22,16 +23,20 @@ class DashboardApiTest extends TestCase
         EmployeeProfile::factory()->count(2)->create(['department_id' => $department->id]);
         Announcement::factory()->pinned()->create(['department_id' => $department->id]);
         Announcement::factory()->count(2)->create(['department_id' => $department->id]);
-        Document::factory()->count(3)->create(['category_id' => $category->id]);
+        Document::factory()->count(3)->create(['category_id' => $category->id, 'file_size' => 1000]);
+        Feedback::factory()->count(2)->create();
 
         $this->getJson('/api/v1/dashboard/stats', $this->authHeaders($viewer))
             ->assertOk()
             ->assertJsonPath('data.total_employees', 2)
+            ->assertJsonPath('data.active_employees', 2)
             ->assertJsonPath('data.total_departments', 1)
             ->assertJsonPath('data.total_announcements', 3)
             ->assertJsonPath('data.pinned_announcements', 1)
             ->assertJsonPath('data.total_documents', 3)
-            ->assertJsonPath('data.total_document_categories', 1);
+            ->assertJsonPath('data.total_document_categories', 1)
+            ->assertJsonPath('data.total_storage_bytes', 3000)
+            ->assertJsonPath('data.total_feedback', 2);
     }
 
     public function test_database_seeder_runs_cleanly_and_is_idempotent(): void

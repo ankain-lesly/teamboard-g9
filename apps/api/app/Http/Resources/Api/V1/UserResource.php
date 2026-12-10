@@ -16,6 +16,9 @@ class UserResource extends JsonResource
             'email' => $this->email,
             'role' => $this->role->value,
             'is_active' => $this->is_active,
+            'created_at' => $this->created_at,
+            'updated_at' => $this->updated_at,
+            'profile' => new EmployeeResource($this->whenLoaded('profile')),
         ];
     }
 }

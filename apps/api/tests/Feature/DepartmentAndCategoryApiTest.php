@@ -2,8 +2,10 @@
 
 namespace Tests\Feature;
 
+use App\Models\Announcement;
 use App\Models\Department;
 use App\Models\DocumentCategory;
+use App\Models\EmployeeProfile;
 use App\Models\User;
 use Tests\TestCase;
 
@@ -29,6 +31,31 @@ class DepartmentAndCategoryApiTest extends TestCase
         }
     }
 
+    public function test_departments_include_active_employee_and_announcement_counts(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $department = Department::factory()->create(['name' => 'Engineering']);
+
+        $activeUser = User::factory()->create(['is_active' => true]);
+        $inactiveUser = User::factory()->inactive()->create();
+
+        EmployeeProfile::factory()->create([
+            'user_id' => $activeUser->id,
+            'department_id' => $department->id,
+        ]);
+        EmployeeProfile::factory()->create([
+            'user_id' => $inactiveUser->id,
+            'department_id' => $department->id,
+        ]);
+
+        Announcement::factory()->count(2)->create(['department_id' => $department->id]);
+
+        $this->getJson('/api/v1/departments', $this->authHeaders($admin))
+            ->assertOk()
+            ->assertJsonPath('data.0.employee_count', 1)
+            ->assertJsonPath('data.0.announcement_count', 2);
+    }
+
     public function test_only_admin_can_create_departments_and_document_categories(): void
     {
         $admin = User::factory()->admin()->create();
@@ -40,7 +67,9 @@ class DepartmentAndCategoryApiTest extends TestCase
             'description' => 'AppSec and InfoSec',
         ], $this->authHeaders($admin))
             ->assertCreated()
-            ->assertJsonPath('data.name', 'Security');
+            ->assertJsonPath('data.name', 'Security')
+            ->assertJsonPath('data.employee_count', 0)
+            ->assertJsonPath('data.announcement_count', 0);
 
         $this->postJson('/api/v1/document-categories', [
             'name' => 'Compliance',

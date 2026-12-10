@@ -16,3 +16,4 @@ apps/api/bootstrap/cache/*.php
 apps/api/tests
 apps/api/.phpunit.cache
 apps/api/.phpunit.result.cache
+.codee

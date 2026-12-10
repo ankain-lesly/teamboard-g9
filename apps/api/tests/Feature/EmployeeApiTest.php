@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Enums\UserRole;
 use App\Models\Department;
 use App\Models\EmployeeProfile;
 use App\Models\User;
@@ -52,6 +53,94 @@ class EmployeeApiTest extends TestCase
         $this->assertDatabaseMissing('employee_profiles', ['id' => $employeeId]);
     }
 
+    public function test_admin_can_create_user_and_employee_profile_atomically_and_toggle_active(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $department = Department::factory()->create(['name' => 'Engineering']);
+
+        $createResponse = $this->postJson('/api/v1/employees', [
+            'email' => 'grace.hopper@teamboard.test',
+            'password' => 'TempPassword123!',
+            'role' => UserRole::EMPLOYEE->value,
+            'first_name' => 'Grace',
+            'last_name' => 'Hopper',
+            'job_title' => 'Compiler Architect',
+            'department_id' => $department->id,
+        ], $this->authHeaders($admin));
+
+        $createResponse->assertCreated()
+            ->assertJsonPath('data.first_name', 'Grace')
+            ->assertJsonPath('data.user.email', 'grace.hopper@teamboard.test')
+            ->assertJsonPath('data.user.is_active', true);
+
+        $employeeId = $createResponse->json('data.id');
+
+        // Newly created employee can log in
+        $this->postJson('/api/v1/auth/login', [
+            'email' => 'grace.hopper@teamboard.test',
+            'password' => 'TempPassword123!',
+        ])->assertOk();
+
+        // Admin deactivates employee and promotes role
+        $this->putJson("/api/v1/employees/{$employeeId}", [
+            'role' => UserRole::ADMIN->value,
+            'is_active' => false,
+        ], $this->authHeaders($admin))
+            ->assertOk()
+            ->assertJsonPath('data.user.role', 'admin')
+            ->assertJsonPath('data.user.is_active', false);
+
+        // Deactivated employee cannot log in
+        $this->postJson('/api/v1/auth/login', [
+            'email' => 'grace.hopper@teamboard.test',
+            'password' => 'TempPassword123!',
+        ])->assertForbidden();
+    }
+
+    public function test_employees_can_be_filtered_by_search_department_role_and_active(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $eng = Department::factory()->create(['name' => 'Engineering']);
+        $design = Department::factory()->create(['name' => 'Design']);
+
+        $activeEng = User::factory()->create(['role' => UserRole::EMPLOYEE, 'is_active' => true]);
+        $inactiveDesign = User::factory()->inactive()->create(['role' => UserRole::ADMIN]);
+
+        EmployeeProfile::factory()->create([
+            'user_id' => $activeEng->id,
+            'first_name' => 'Linus',
+            'last_name' => 'Torvalds',
+            'job_title' => 'Kernel Lead',
+            'department_id' => $eng->id,
+        ]);
+        EmployeeProfile::factory()->create([
+            'user_id' => $inactiveDesign->id,
+            'first_name' => 'Dieter',
+            'last_name' => 'Rams',
+            'job_title' => 'Design Director',
+            'department_id' => $design->id,
+        ]);
+
+        $this->getJson("/api/v1/employees?department_id={$eng->id}", $this->authHeaders($admin))
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.first_name', 'Linus');
+
+        $this->getJson('/api/v1/employees?search=kernel', $this->authHeaders($admin))
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.first_name', 'Linus');
+
+        $this->getJson('/api/v1/employees?is_active=true', $this->authHeaders($admin))
+            ->assertOk()
+            ->assertJsonCount(1, 'data');
+
+        $this->getJson('/api/v1/employees?role=admin', $this->authHeaders($admin))
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.first_name', 'Dieter');
+    }
+
     public function test_employee_can_view_but_cannot_manage_employees(): void
     {
         $employee = User::factory()->create();
@@ -78,12 +167,34 @@ class EmployeeApiTest extends TestCase
             ->assertForbidden();
     }
 
-    public function test_viewer_cannot_access_employee_directory(): void
+    public function test_viewer_has_read_only_access_to_employee_directory(): void
     {
         $viewer = User::factory()->viewer()->create();
         $profile = EmployeeProfile::factory()->create();
+        $department = Department::factory()->create();
+        $otherUser = User::factory()->create();
 
-        $this->getJson('/api/v1/employees', $this->authHeaders($viewer))->assertForbidden();
-        $this->getJson("/api/v1/employees/{$profile->id}", $this->authHeaders($viewer))->assertForbidden();
+        $this->getJson('/api/v1/employees', $this->authHeaders($viewer))->assertOk();
+        $this->getJson("/api/v1/employees/{$profile->id}", $this->authHeaders($viewer))->assertOk();
+
+        $this->postJson('/api/v1/employees', [
+            'user_id' => $otherUser->id,
+            'first_name' => 'Blocked',
+            'last_name' => 'User',
+            'job_title' => 'Dev',
+            'department_id' => $department->id,
+        ], $this->authHeaders($viewer))
+            ->assertForbidden()
+            ->assertJsonPath('message', 'Access Restricted: Viewer accounts have read-only access and cannot modify data.');
+
+        $this->putJson("/api/v1/employees/{$profile->id}", [
+            'job_title' => 'Blocked',
+        ], $this->authHeaders($viewer))
+            ->assertForbidden()
+            ->assertJsonPath('message', 'Access Restricted: Viewer accounts have read-only access and cannot modify data.');
+
+        $this->deleteJson("/api/v1/employees/{$profile->id}", [], $this->authHeaders($viewer))
+            ->assertForbidden()
+            ->assertJsonPath('message', 'Access Restricted: Viewer accounts have read-only access and cannot modify data.');
     }
 }
