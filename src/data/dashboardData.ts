@@ -392,24 +392,27 @@ export const INITIAL_INVOICES: InvoiceItem[] = [
 export const INITIAL_NOTIFICATIONS: NotificationItem[] = [
   {
     id: 'notif-1',
-    title: 'Invoice paid by John Smith',
-    detail: '$220.00 settled cleanly ahead of schedule.',
+    title: 'Q1 2027 Company Kickoff pinned',
+    detail: 'Emma Parson pinned hybrid work and Town Hall guidelines.',
     timeAgo: '14m ago',
     unread: true,
+    route: '/announcements',
   },
   {
     id: 'notif-2',
-    title: 'Internet&Telephone up 16%',
-    detail: 'Monthly utility spend is slightly above your 30-day baseline.',
+    title: 'Employee Handbook 2026 uploaded',
+    detail: 'New 2.45 MB PDF added to HR Policies by Leonard Kim.',
     timeAgo: '2h ago',
     unread: true,
+    route: '/documents',
   },
   {
     id: 'notif-3',
-    title: 'Leonard Kim invoice due soon',
-    detail: '$130.00 unpaid invoice due Aug 9 (in 1 week).',
+    title: 'Lucas Ferreira joined Product & Design',
+    detail: 'Profile added to the TeamBoard directory.',
     timeAgo: 'Yesterday',
     unread: false,
+    route: '/directory',
   },
 ];
 

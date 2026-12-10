@@ -33,6 +33,7 @@ import {
 } from '@/components/ui/sidebar';
 import { useDepartmentsQuery } from '@/lib/api/departments.api';
 import { useDocumentCategoriesQuery } from '@/lib/api/documents.api';
+import { useOverviewAnalyticsQuery } from '@/lib/api/overview.api';
 import { useSessionStore } from '../stores/useSessionStore';
 import { ProfileMenuContent } from './ProfileMenuContent';
 
@@ -104,20 +105,22 @@ export function AppSidebar() {
   const currentUser = useSessionStore((s) => s.currentUser);
   const { data: departmentsData } = useDepartmentsQuery();
   const { data: docCategoriesData } = useDocumentCategoriesQuery();
+  const { data: overviewData } = useOverviewAnalyticsQuery();
 
   const departments = departmentsData?.data ?? [];
-  const totalActiveEmployees = departments.reduce(
-    (sum, d) => sum + d.employeeCount,
-    0
-  );
-  const totalAnnouncements = departments.reduce(
-    (sum, d) => sum + d.announcementCount,
-    0
-  );
-  const totalDocuments = (docCategoriesData?.data ?? []).reduce(
-    (sum, c) => sum + c.documentCount,
-    0
-  );
+  const overview = overviewData?.data;
+  const totalActiveEmployees =
+    overview?.digest.activeEmployeesCount ??
+    departments.reduce((sum, d) => sum + d.employeeCount, 0);
+  const totalAnnouncements =
+    overview?.recentNotices.length ??
+    departments.reduce((sum, d) => sum + d.announcementCount, 0);
+  const totalDocuments =
+    overview?.digest.totalDocumentsCount ??
+    (docCategoriesData?.data ?? []).reduce(
+      (sum, c) => sum + c.documentCount,
+      0
+    );
 
   const fullName = currentUser.profile
     ? `${currentUser.profile.firstName} ${currentUser.profile.lastName}`

@@ -167,6 +167,7 @@ export function useUploadDocumentMutation() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: DOCUMENTS_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: DOCUMENT_CATEGORIES_QUERY_KEY });
+      queryClient.invalidateQueries({ queryKey: ['overview'] });
     },
   });
 }
@@ -188,6 +189,7 @@ export function useDeleteDocumentMutation() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: DOCUMENTS_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: DOCUMENT_CATEGORIES_QUERY_KEY });
+      queryClient.invalidateQueries({ queryKey: ['overview'] });
     },
   });
 }
@@ -210,6 +212,7 @@ export function useCreateDocumentCategoryMutation() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: DOCUMENT_CATEGORIES_QUERY_KEY });
+      queryClient.invalidateQueries({ queryKey: ['overview'] });
     },
   });
 }

@@ -130,6 +130,7 @@ export function useCreateAnnouncementMutation() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ANNOUNCEMENTS_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: ['departments'] });
+      queryClient.invalidateQueries({ queryKey: ['overview'] });
     },
   });
 }
@@ -156,6 +157,7 @@ export function useTogglePinAnnouncementMutation() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ANNOUNCEMENTS_QUERY_KEY });
+      queryClient.invalidateQueries({ queryKey: ['overview'] });
     },
   });
 }
@@ -177,6 +179,7 @@ export function useDeleteAnnouncementMutation() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ANNOUNCEMENTS_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: ['departments'] });
+      queryClient.invalidateQueries({ queryKey: ['overview'] });
     },
   });
 }

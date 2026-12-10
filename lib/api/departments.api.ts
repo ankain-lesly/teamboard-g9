@@ -53,6 +53,7 @@ export function useCreateDepartmentMutation() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: DEPARTMENTS_QUERY_KEY });
+      queryClient.invalidateQueries({ queryKey: ['overview'] });
     },
   });
 }

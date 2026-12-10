@@ -1,5 +1,12 @@
 import React, { useState } from 'react';
-import { Maximize2, RotateCcw, Send, Sparkles } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import {
+  ArrowUpRight,
+  Maximize2,
+  RotateCcw,
+  Send,
+  Sparkles,
+} from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -10,29 +17,34 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet';
-import { AI_SUMMARY_CONTENT } from '../data/dashboardData';
-import { AssistantMessage } from '../types/dashboard';
+import { OverviewDrilldownTarget } from '@/lib/types';
+import { useDirectoryFilterStore } from '../stores/usePageFiltersStore';
+import { navigateWithDrilldown } from '../utils/drilldownNavigation';
 import {
-  answerFinancialQuestion,
-  AssistantQueryContext,
-} from '../utils/localAssistant';
+  answerTeamBoardQuestion,
+  TeamBoardAssistantContext,
+  TeamBoardChatMessage,
+} from '../utils/teamboardAssistant';
 
-interface AiAssistantCardProps {
-  context: AssistantQueryContext;
+interface TeamAssistantCardProps {
+  context: TeamBoardAssistantContext;
 }
 
 const SUGGESTED_PROMPTS = [
-  'Which month had the highest revenue?',
-  'What are my top spending categories?',
-  'Summarize unpaid invoices & score',
+  'Which department is largest?',
+  'Show pinned announcements',
+  'Latest uploaded documents',
+  'What happened on this date?',
 ];
 
-export function AiAssistantCard({ context }: AiAssistantCardProps) {
+export function TeamAssistantCard({ context }: TeamAssistantCardProps) {
+  const navigate = useNavigate();
   const [summaryExpanded, setSummaryExpanded] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [input, setInput] = useState('');
-  const [messages, setMessages] = useState<AssistantMessage[]>([]);
+  const [messages, setMessages] = useState<TeamBoardChatMessage[]>([]);
 
+  const { digest } = context.analytics;
   const latestUserMsg = [...messages].reverse().find((m) => m.role === 'user');
   const latestBotMsg = [...messages]
     .reverse()
@@ -42,7 +54,7 @@ export function AiAssistantCard({ context }: AiAssistantCardProps) {
     const query = (promptText ?? input).trim();
     if (!query) return;
 
-    const reply = answerFinancialQuestion(query, context);
+    const reply = answerTeamBoardQuestion(query, context);
     const timeLabel = new Date().toLocaleTimeString([], {
       hour: '2-digit',
       minute: '2-digit',
@@ -59,8 +71,9 @@ export function AiAssistantCard({ context }: AiAssistantCardProps) {
       {
         id: `a-${Date.now() + 1}`,
         role: 'assistant',
-        content: reply,
+        content: reply.answer,
         timestamp: timeLabel,
+        actions: reply.actions,
       },
     ]);
     if (!promptText) {
@@ -68,10 +81,15 @@ export function AiAssistantCard({ context }: AiAssistantCardProps) {
     }
   }
 
+  function handleActionClick(target: OverviewDrilldownTarget) {
+    setSheetOpen(false);
+    navigateWithDrilldown(navigate, target);
+  }
+
   return (
     <>
       <section
-        aria-labelledby="assistant-heading"
+        aria-labelledby="teamboard-assistant-heading"
         className="flex flex-col justify-between rounded-[24px] border border-[var(--border-card)] bg-[var(--bg-card)] p-5 transition-colors duration-200"
       >
         <div>
@@ -83,7 +101,7 @@ export function AiAssistantCard({ context }: AiAssistantCardProps) {
                 aria-hidden="true"
               />
               <h2
-                id="assistant-heading"
+                id="teamboard-assistant-heading"
                 className="text-fluid-card-title font-medium text-[var(--text-primary)]"
               >
                 How can I help you?
@@ -95,14 +113,14 @@ export function AiAssistantCard({ context }: AiAssistantCardProps) {
               variant="outline"
               size="icon"
               onClick={() => setSheetOpen(true)}
-              aria-label="Open financial assistant sheet"
+              aria-label="Open TeamBoard assistant sheet"
               className="h-8 w-8 rounded-full border-[var(--border-card)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
             >
               <Maximize2 className="h-3.5 w-3.5" />
             </Button>
           </div>
 
-          {/* Summary or Inline Q&A Reply */}
+          {/* Digest or Inline Q&A Reply */}
           {latestBotMsg && latestUserMsg ? (
             <div
               aria-live="polite"
@@ -115,27 +133,41 @@ export function AiAssistantCard({ context }: AiAssistantCardProps) {
                 <button
                   type="button"
                   onClick={() => setMessages([])}
-                  aria-label="Return to AI Summary"
+                  aria-label="Return to Workspace Digest"
                   className="inline-flex shrink-0 items-center gap-1 text-[11px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                 >
                   <RotateCcw className="h-3 w-3" />
-                  Summary
+                  Digest
                 </button>
               </div>
               <p className="mt-2 text-xs leading-relaxed text-[var(--text-primary)]">
                 {latestBotMsg.content}
               </p>
+
+              {latestBotMsg.actions && latestBotMsg.actions.length > 0 && (
+                <div className="mt-2.5 flex flex-wrap gap-1.5">
+                  {latestBotMsg.actions.map((action, idx) => (
+                    <button
+                      key={`${action.route}-${idx}`}
+                      type="button"
+                      onClick={() => handleActionClick(action)}
+                      className="inline-flex items-center gap-1 rounded-full border border-[var(--border-card)] bg-[var(--bg-card)] px-2.5 py-1 text-[11px] font-medium text-[var(--accent-blue)] transition-colors hover:border-[var(--accent-blue)]"
+                    >
+                      <span>{action.label}</span>
+                      <ArrowUpRight className="h-3 w-3" />
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           ) : (
             <>
               <div className="mt-4">
                 <h3 className="text-xs font-medium text-[var(--text-primary)]">
-                  AI Summary
+                  Workspace Digest
                 </h3>
                 <p className="mt-1.5 text-fluid-xs leading-relaxed text-[var(--text-secondary)]">
-                  {summaryExpanded
-                    ? AI_SUMMARY_CONTENT.fullText
-                    : AI_SUMMARY_CONTENT.shortText}{' '}
+                  {summaryExpanded ? digest.fullText : digest.shortText}{' '}
                   <button
                     type="button"
                     onClick={() => setSummaryExpanded((prev) => !prev)}
@@ -146,35 +178,54 @@ export function AiAssistantCard({ context }: AiAssistantCardProps) {
                 </p>
               </div>
 
-              {/* Dual Mini Stat Tiles */}
+              {/* Dual Clickable Stat Tiles */}
               <div className="mt-4 grid grid-cols-2 gap-3">
-                <div className="rounded-[16px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3.5">
+                <button
+                  type="button"
+                  onClick={() =>
+                    handleActionClick({
+                      route: '/announcements',
+                      pinnedOnly: true,
+                      label: 'Pinned Notices',
+                    })
+                  }
+                  className="rounded-[16px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3.5 text-left transition-colors hover:border-[var(--accent-blue)]/60"
+                >
                   <p className="text-[11.5px] font-medium text-[var(--text-secondary)]">
-                    Spending Trends
+                    Pinned Notices
                   </p>
                   <div className="mt-2.5 flex items-center gap-2">
                     <span className="text-2xl font-medium tracking-tight text-[var(--text-primary)] tabular-nums">
-                      7
+                      {digest.pinnedNoticesCount}
                     </span>
-                    <Badge className="h-5 rounded-full border-transparent bg-[#EA580C] dark:bg-[#F97316] px-2 text-[10.5px] font-semibold text-white">
-                      Stable
+                    <Badge className="h-5 rounded-full border-transparent bg-[#4B8DF8] dark:bg-[#6CA6FF] px-2 text-[10.5px] font-semibold text-white">
+                      Priority
                     </Badge>
                   </div>
-                </div>
+                </button>
 
-                <div className="rounded-[16px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const store = useDirectoryFilterStore.getState();
+                    store.reset();
+                    store.setActiveOnly(true);
+                    navigate('/directory');
+                  }}
+                  className="rounded-[16px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3.5 text-left transition-colors hover:border-[var(--accent-blue)]/60"
+                >
                   <p className="text-[11.5px] font-medium text-[var(--text-secondary)]">
-                    Customer Payments
+                    Active Staff
                   </p>
                   <div className="mt-2.5 flex items-center gap-2">
                     <span className="text-2xl font-medium tracking-tight text-[var(--text-primary)] tabular-nums">
-                      25
+                      {digest.activeEmployeesCount}
                     </span>
                     <Badge className="h-5 rounded-full border-transparent bg-[#168A47] dark:bg-[#2ECC71] px-2 text-[10.5px] font-semibold text-white dark:text-[#042411]">
-                      Processed
+                      Directory
                     </Badge>
                   </div>
-                </div>
+                </button>
               </div>
             </>
           )}
@@ -192,8 +243,8 @@ export function AiAssistantCard({ context }: AiAssistantCardProps) {
             type="text"
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            placeholder="Ask me anything..."
-            aria-label="Ask me anything about your financial data"
+            placeholder="Ask about teams, notices, or files..."
+            aria-label="Ask TeamBoard assistant"
             className="w-full bg-transparent text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
           />
           <button
@@ -207,7 +258,7 @@ export function AiAssistantCard({ context }: AiAssistantCardProps) {
         </form>
       </section>
 
-      {/* Slide-Over Base UI Sheet for Expanded Q&A */}
+      {/* Slide-Over Sheet for Expanded Q&A */}
       <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
         <SheetContent
           side="right"
@@ -216,10 +267,11 @@ export function AiAssistantCard({ context }: AiAssistantCardProps) {
           <SheetHeader className="border-b border-[var(--border-subtle)] px-5 py-4">
             <SheetTitle className="flex items-center gap-2 text-base font-semibold text-[var(--text-primary)]">
               <Sparkles className="h-4 w-4 text-[var(--accent-blue)]" />
-              <span>Financial Assistant</span>
+              <span>TeamBoard Assistant</span>
             </SheetTitle>
             <SheetDescription className="text-xs text-[var(--text-secondary)]">
-              Ask questions grounded in your live Overview metrics, spending, and invoices.
+              Query live employees, departments, announcements, documents, and
+              calendar activity with instant navigation links.
             </SheetDescription>
           </SheetHeader>
 
@@ -239,9 +291,9 @@ export function AiAssistantCard({ context }: AiAssistantCardProps) {
           <div className="flex-1 space-y-3 overflow-y-auto px-5 py-4">
             <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3.5 text-xs leading-relaxed text-[var(--text-secondary)]">
               <span className="font-semibold text-[var(--text-primary)]">
-                Period Summary:{' '}
+                Workspace Snapshot:{' '}
               </span>
-              {AI_SUMMARY_CONTENT.fullText}
+              {digest.fullText}
             </div>
 
             {messages.map((msg) => (
@@ -250,11 +302,26 @@ export function AiAssistantCard({ context }: AiAssistantCardProps) {
                 className={`rounded-2xl p-3.5 text-xs leading-relaxed ${
                   msg.role === 'user'
                     ? 'ml-8 bg-[#4B8DF8] dark:bg-[#6CA6FF] text-white'
-                    : 'mr-8 border border-[var(--border-card)] bg-[var(--bg-elevated)] text-[var(--text-primary)]'
+                    : 'mr-6 border border-[var(--border-card)] bg-[var(--bg-elevated)] text-[var(--text-primary)]'
                 }`}
               >
                 <p>{msg.content}</p>
-                <span className="mt-1 block text-[10px] opacity-70 tabular-nums">
+                {msg.actions && msg.actions.length > 0 && (
+                  <div className="mt-2.5 flex flex-wrap gap-1.5">
+                    {msg.actions.map((action, idx) => (
+                      <button
+                        key={`${action.route}-${idx}`}
+                        type="button"
+                        onClick={() => handleActionClick(action)}
+                        className="inline-flex items-center gap-1 rounded-full border border-[var(--border-card)] bg-[var(--bg-card)] px-2.5 py-1 text-[11px] font-medium text-[var(--accent-blue)] hover:border-[var(--accent-blue)]"
+                      >
+                        <span>{action.label}</span>
+                        <ArrowUpRight className="h-3 w-3" />
+                      </button>
+                    ))}
+                  </div>
+                )}
+                <span className="mt-1.5 block text-[10px] opacity-70 tabular-nums">
                   {msg.timestamp}
                 </span>
               </div>
@@ -273,8 +340,8 @@ export function AiAssistantCard({ context }: AiAssistantCardProps) {
                 type="text"
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
-                placeholder="Ask about revenue, spending, or invoices..."
-                aria-label="Ask assistant"
+                placeholder="Ask about teams, notices, or documents..."
+                aria-label="Ask TeamBoard assistant"
                 className="h-10 rounded-full border-[var(--border-card)] bg-[var(--bg-elevated)] px-4 text-xs"
               />
               <Button

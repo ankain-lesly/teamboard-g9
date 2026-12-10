@@ -83,4 +83,5 @@ export interface NotificationItem {
   detail: string;
   timeAgo: string;
   unread: boolean;
+  route?: string;
 }

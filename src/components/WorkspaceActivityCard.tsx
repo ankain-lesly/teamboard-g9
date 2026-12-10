@@ -1,79 +1,102 @@
 import React, { useMemo, useState } from 'react';
-import { SlidersHorizontal } from 'lucide-react';
-import { REVENUE_DATASETS } from '../data/dashboardData';
-import { RevenuePeriod, ThemeMode } from '../types/dashboard';
+import { useNavigate } from 'react-router-dom';
+import { ArrowUpRight, SlidersHorizontal } from 'lucide-react';
+import {
+  OverviewChartMode,
+  OverviewChartSeries,
+} from '@/lib/types';
+import { navigateWithDrilldown } from '../utils/drilldownNavigation';
 
-interface RevenueCardProps {
-  period: RevenuePeriod;
-  onPeriodChange: (period: RevenuePeriod) => void;
-  theme: ThemeMode;
+interface WorkspaceActivityCardProps {
+  mode: OverviewChartMode;
+  onModeChange: (mode: OverviewChartMode) => void;
+  seriesByMode: Record<OverviewChartMode, OverviewChartSeries>;
 }
 
-const PERIOD_TABS: RevenuePeriod[] = ['Weekly', 'Monthly', 'Yearly', 'Range'];
+const CHART_MODES: OverviewChartMode[] = [
+  'Activity',
+  'Departments',
+  'Storage',
+];
 
-export function RevenueCard({ period, onPeriodChange, theme }: RevenueCardProps) {
-  const dataset = REVENUE_DATASETS[period];
+function formatYAxisTick(tick: number, mode: OverviewChartMode): string {
+  if (mode === 'Storage') {
+    if (tick >= 1000) return `${(tick / 1000).toFixed(1)}M`;
+    return `${tick}K`;
+  }
+  return String(tick);
+}
+
+export function WorkspaceActivityCard({
+  mode,
+  onModeChange,
+  seriesByMode,
+}: WorkspaceActivityCardProps) {
+  const navigate = useNavigate();
+  const series = seriesByMode[mode];
+
   const defaultBarId = useMemo(() => {
     return (
-      dataset.bars.find((b) => b.isDefaultHighlighted)?.id ??
-      dataset.bars[0]?.id ??
+      series.bars.find((b) => b.isDefaultHighlighted)?.id ??
+      series.bars[0]?.id ??
       ''
     );
-  }, [dataset]);
+  }, [series]);
 
-  const [selectedBarByPeriod, setSelectedBarByPeriod] = useState<
-    Partial<Record<RevenuePeriod, string>>
+  const [selectedBarByMode, setSelectedBarByMode] = useState<
+    Partial<Record<OverviewChartMode, string>>
   >({});
   const [showAverageLine, setShowAverageLine] = useState(false);
 
-  const activeBarId = selectedBarByPeriod[period] ?? defaultBarId;
+  const activeBarId = selectedBarByMode[mode] ?? defaultBarId;
   const activeBar =
-    dataset.bars.find((b) => b.id === activeBarId) ?? dataset.bars[0];
+    series.bars.find((b) => b.id === activeBarId) ?? series.bars[0];
 
   const averageValue = useMemo(() => {
-    const sum = dataset.bars.reduce((acc, b) => acc + b.value, 0);
-    return Math.round(sum / dataset.bars.length);
-  }, [dataset.bars]);
+    if (series.bars.length === 0) return 0;
+    const sum = series.bars.reduce((acc, b) => acc + b.value, 0);
+    return Math.round(sum / series.bars.length);
+  }, [series.bars]);
 
   const averagePercentFromBottom = Math.min(
-    96,
-    Math.max(8, (averageValue / dataset.maxScale) * 100)
+    94,
+    Math.max(10, (averageValue / Math.max(1, series.maxScale)) * 100)
   );
 
   const yTicksDescending = useMemo(
-    () => [...dataset.yTicks].reverse(),
-    [dataset.yTicks]
+    () => [...series.yTicks].reverse(),
+    [series.yTicks]
   );
 
   return (
     <section
-      aria-labelledby="revenue-heading"
+      aria-labelledby="workspace-activity-heading"
       className="flex flex-col justify-between rounded-[24px] border border-[var(--border-card)] bg-[var(--bg-card)] p-5 sm:p-6 transition-colors duration-200"
     >
-      {/* Top Header & Controls */}
+      {/* Top Header & Mode Switcher */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <h2
-          id="revenue-heading"
+          id="workspace-activity-heading"
           className="text-fluid-card-title font-medium text-[var(--text-primary)]"
         >
-          Revenue
+          {series.title}
         </h2>
 
         <div className="flex flex-wrap items-center gap-2">
           <div
             role="tablist"
-            aria-label="Revenue timeframe"
+            aria-label="Overview chart breakdown"
             className="inline-flex items-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-1"
           >
-            {PERIOD_TABS.map((tab) => {
-              const isSelected = tab === period;
+            {CHART_MODES.map((tab) => {
+              const isSelected = tab === mode;
               return (
                 <button
                   key={tab}
                   type="button"
                   role="tab"
                   aria-selected={isSelected}
-                  onClick={() => onPeriodChange(tab)}
+                  onClick={() => onModeChange(tab)}
                   className={`whitespace-nowrap shrink-0 rounded-full px-3 py-1 text-xs font-medium transition-colors duration-150 ${
                     isSelected
                       ? 'bg-[#111318] text-white dark:bg-white dark:text-[#111215] shadow-sm'
@@ -95,11 +118,11 @@ export function RevenueCard({ period, onPeriodChange, theme }: RevenueCardProps)
                 ? 'Hide average benchmark line'
                 : 'Show average benchmark line'
             }
-            title={
-              showAverageLine
-                ? `Hide average benchmark ($${averageValue.toLocaleString()})`
-                : `Show average benchmark ($${averageValue.toLocaleString()})`
-            }
+            title={`Average: ${
+              mode === 'Storage'
+                ? `${averageValue} KB`
+                : `${averageValue} ${series.unitSuffix}`
+            }`}
             className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full border transition-colors duration-150 ${
               showAverageLine
                 ? 'border-[var(--accent-blue)] bg-[var(--accent-blue)]/15 text-[var(--accent-blue)]'
@@ -111,40 +134,47 @@ export function RevenueCard({ period, onPeriodChange, theme }: RevenueCardProps)
         </div>
       </div>
 
-      {/* KPI Row */}
-      <div className="mt-3.5 flex flex-wrap items-baseline gap-2.5">
-        <span className="text-fluid-kpi font-medium tracking-tight text-[var(--text-primary)] tabular-nums">
-          {dataset.totalFormatted}
-        </span>
-        <span className="inline-flex items-center gap-1 rounded-full bg-[#168A47] dark:bg-[#2ECC71] px-2 py-0.5 text-[11px] font-semibold text-white dark:text-[#042411] tabular-nums">
-          <span aria-hidden="true" className="text-[9px]">
-            ▲
+      {/* KPI Row + Active Bar Drilldown */}
+      <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2.5">
+        <div className="flex flex-wrap items-baseline gap-2.5">
+          <span className="text-fluid-kpi font-medium tracking-tight text-[var(--text-primary)] tabular-nums">
+            {series.totalFormatted}
           </span>
-          {dataset.deltaPercent}
-        </span>
-        <span className="text-fluid-xs text-[var(--text-secondary)] tabular-nums">
-          {dataset.comparisonText}
-        </span>
+          <span className="inline-flex items-center gap-1 rounded-full bg-[#168A47] dark:bg-[#2ECC71] px-2 py-0.5 text-[11px] font-semibold text-white dark:text-[#042411] tabular-nums">
+            {series.deltaPercent}
+          </span>
+          <span className="text-fluid-xs text-[var(--text-secondary)] tabular-nums">
+            {series.comparisonText}
+          </span>
+        </div>
+
+        {activeBar && (
+          <button
+            type="button"
+            onClick={() => navigateWithDrilldown(navigate, activeBar.drilldown)}
+            className="inline-flex items-center gap-1 text-xs font-medium text-[var(--accent-blue)] hover:underline whitespace-nowrap shrink-0"
+          >
+            <span>{activeBar.metaText}</span>
+            <ArrowUpRight className="h-3.5 w-3.5" />
+          </button>
+        )}
       </div>
 
       {/* Hatched Capsule Bar Chart */}
       <div className="mt-6 flex items-stretch gap-3 sm:gap-4">
-        {/* Y-Axis Scale */}
         <div
           aria-hidden="true"
           className="flex flex-col justify-between pb-6 pt-1 text-right text-[11px] font-medium text-[var(--text-muted)] tabular-nums select-none"
         >
           {yTicksDescending.map((tick) => (
             <span key={tick} className="leading-none">
-              {tick}
+              {formatYAxisTick(tick, mode)}
             </span>
           ))}
         </div>
 
-        {/* Bars Viewport */}
         <div className="relative flex-1 overflow-x-auto pb-1">
-          <div className="relative flex h-[210px] min-w-[460px] items-end justify-between gap-2 sm:gap-2.5 pb-6">
-            {/* Optional Benchmark Average Line */}
+          <div className="relative flex h-[210px] min-w-[420px] items-end justify-between gap-2 sm:gap-2.5 pb-6">
             {showAverageLine && (
               <div
                 aria-hidden="true"
@@ -154,17 +184,22 @@ export function RevenueCard({ period, onPeriodChange, theme }: RevenueCardProps)
                 className="pointer-events-none absolute inset-x-0 z-10 flex items-center"
               >
                 <div className="w-full border-t border-dashed border-[var(--accent-blue)]/70" />
-                <span className="ml-2 shrink-0 rounded-md bg-[var(--bg-elevated)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--accent-blue)] tabular-nums border border-[var(--border-card)]">
-                  Avg ${averageValue.toLocaleString()}
+                <span className="ml-2 shrink-0 rounded-md border border-[var(--border-card)] bg-[var(--bg-elevated)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--accent-blue)] tabular-nums">
+                  Avg {mode === 'Storage' ? `${averageValue}K` : averageValue}
                 </span>
               </div>
             )}
 
-            {dataset.bars.map((bar) => {
-              const isSelected = bar.id === activeBar.id;
+            {series.bars.map((bar) => {
+              const isSelected = bar.id === activeBar?.id;
               const heightPercent = Math.max(
                 22,
-                Math.min(100, Math.round((bar.value / dataset.maxScale) * 100))
+                Math.min(
+                  100,
+                  Math.round(
+                    (bar.value / Math.max(1, series.maxScale)) * 100
+                  )
+                )
               );
 
               return (
@@ -175,15 +210,18 @@ export function RevenueCard({ period, onPeriodChange, theme }: RevenueCardProps)
                   <button
                     type="button"
                     onClick={() =>
-                      setSelectedBarByPeriod((prev) => ({
+                      setSelectedBarByMode((prev) => ({
                         ...prev,
-                        [period]: bar.id,
+                        [mode]: bar.id,
                       }))
                     }
+                    onDoubleClick={() =>
+                      navigateWithDrilldown(navigate, bar.drilldown)
+                    }
                     aria-pressed={isSelected}
-                    aria-label={`${bar.label}: ${bar.displayValue}, ${bar.deltaPercent} change`}
+                    aria-label={`${bar.label}: ${bar.metaText}`}
                     style={{ height: `${heightPercent}%` }}
-                    className={`group relative flex w-full max-w-[44px] flex-col items-center justify-between rounded-[14px] p-1.5 transition-all duration-200 ${
+                    className={`group relative flex w-full max-w-[48px] flex-col items-center justify-between rounded-[14px] p-1.5 transition-all duration-200 ${
                       isSelected
                         ? 'bg-[#4B8DF8] dark:bg-[#6CA6FF] text-white shadow-[0_8px_24px_-6px_rgba(108,166,255,0.45)]'
                         : 'diagonal-hatch border border-[var(--border-card)] text-[var(--text-secondary)] hover:border-[var(--accent-blue)]/60'
@@ -191,16 +229,7 @@ export function RevenueCard({ period, onPeriodChange, theme }: RevenueCardProps)
                   >
                     {isSelected ? (
                       <>
-                        <span
-                          className={`inline-flex w-full items-center justify-center gap-0.5 rounded-full py-0.5 text-[9.5px] font-semibold tabular-nums ${
-                            theme === 'dark'
-                              ? 'bg-white/25 text-white'
-                              : 'bg-white/25 text-white'
-                          }`}
-                        >
-                          <span aria-hidden="true" className="text-[7px]">
-                            ▲
-                          </span>
+                        <span className="inline-flex w-full items-center justify-center rounded-full bg-white/25 py-0.5 text-[9.5px] font-semibold text-white tabular-nums">
                           {bar.deltaPercent}
                         </span>
                         <span className="pb-1 text-[10px] font-semibold tracking-tight text-white tabular-nums">
@@ -218,7 +247,7 @@ export function RevenueCard({ period, onPeriodChange, theme }: RevenueCardProps)
                   <span
                     className={`absolute bottom-0 text-[11px] font-medium transition-colors ${
                       isSelected
-                        ? 'text-[var(--text-primary)] font-semibold'
+                        ? 'font-semibold text-[var(--text-primary)]'
                         : 'text-[var(--text-muted)]'
                     }`}
                   >

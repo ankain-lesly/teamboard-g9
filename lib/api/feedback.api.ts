@@ -43,6 +43,7 @@ export function useSubmitFeedbackMutation() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: FEEDBACK_QUERY_KEY });
+      queryClient.invalidateQueries({ queryKey: ['overview'] });
     },
   });
 }

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Bell, Check, ChevronDown, Moon, Search, Sun } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
@@ -43,6 +43,7 @@ const ROUTE_TITLES: Array<{ path: string; title: string }> = [
 ];
 
 export function HeaderBar() {
+  const navigate = useNavigate();
   const { pathname } = useLocation();
   const theme = useThemeStore((s) => s.theme);
   const toggleTheme = useThemeStore((s) => s.toggleTheme);
@@ -269,25 +270,30 @@ export function HeaderBar() {
 
             <ul className="mt-2.5 flex flex-col gap-2">
               {notifications.map((item) => (
-                <li
-                  key={item.id}
-                  className={`rounded-xl p-2.5 text-xs transition-colors ${
-                    item.unread
-                      ? 'bg-[var(--bg-elevated)]'
-                      : 'bg-transparent opacity-75'
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-medium text-[var(--text-primary)]">
-                      {item.title}
-                    </span>
-                    <span className="text-[10.5px] text-[var(--text-muted)] whitespace-nowrap">
-                      {item.timeAgo}
-                    </span>
-                  </div>
-                  <p className="mt-0.5 text-[11.5px] text-[var(--text-secondary)]">
-                    {item.detail}
-                  </p>
+                <li key={item.id}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (item.route) navigate(item.route);
+                    }}
+                    className={`w-full rounded-xl p-2.5 text-left text-xs transition-colors hover:border-[var(--accent-blue)]/40 ${
+                      item.unread
+                        ? 'bg-[var(--bg-elevated)]'
+                        : 'bg-transparent opacity-75 hover:bg-[var(--bg-elevated)]/60'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-medium text-[var(--text-primary)]">
+                        {item.title}
+                      </span>
+                      <span className="text-[10.5px] text-[var(--text-muted)] whitespace-nowrap">
+                        {item.timeAgo}
+                      </span>
+                    </div>
+                    <p className="mt-0.5 text-[11.5px] text-[var(--text-secondary)]">
+                      {item.detail}
+                    </p>
+                  </button>
                 </li>
               ))}
             </ul>

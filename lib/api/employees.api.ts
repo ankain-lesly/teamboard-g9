@@ -113,6 +113,7 @@ export function useCreateEmployeeMutation() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: EMPLOYEES_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: ['departments'] });
+      queryClient.invalidateQueries({ queryKey: ['overview'] });
     },
   });
 }
@@ -165,6 +166,7 @@ export function useUpdateEmployeeMutation() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: EMPLOYEES_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: ['departments'] });
+      queryClient.invalidateQueries({ queryKey: ['overview'] });
     },
   });
 }
@@ -195,6 +197,7 @@ export function useToggleEmployeeActiveMutation() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: EMPLOYEES_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: ['departments'] });
+      queryClient.invalidateQueries({ queryKey: ['overview'] });
     },
   });
 }

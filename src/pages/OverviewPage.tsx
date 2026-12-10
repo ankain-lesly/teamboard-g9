@@ -1,124 +1,138 @@
 import React, { useMemo, useState } from 'react';
-import { AiAssistantCard } from '../components/AiAssistantCard';
-import { CalendarCard, getDayMetric } from '../components/CalendarCard';
-import { InvoicesCard } from '../components/InvoicesCard';
-import { RevenueCard } from '../components/RevenueCard';
-import { SpendingCard } from '../components/SpendingCard';
+import { Skeleton } from '@/components/ui/skeleton';
+import { useOverviewAnalyticsQuery } from '@/lib/api/overview.api';
+import { HeadcountDonutMode, OverviewChartMode } from '@/lib/types';
+import { HeadcountDonutCard } from '../components/HeadcountDonutCard';
 import {
-  CALENDAR_MONTHS,
-  INITIAL_INVOICES,
-  REVENUE_DATASETS,
-  SPENDING_DATASETS,
-} from '../data/dashboardData';
+  PulseCalendarCard,
+  toCalendarDateKey,
+} from '../components/PulseCalendarCard';
+import { RecentNoticesCard } from '../components/RecentNoticesCard';
+import { TeamAssistantCard } from '../components/TeamAssistantCard';
+import { WorkspaceActivityCard } from '../components/WorkspaceActivityCard';
 import { useThemeStore } from '../stores/useThemeStore';
-import { useUiStore } from '../stores/useUiStore';
-import {
-  InvoiceItem,
-  InvoiceStatus,
-  RevenuePeriod,
-  SpendingTimeframe,
-} from '../types/dashboard';
-import { computePaymentScore } from '../utils/localAssistant';
-
-const STATUS_CYCLE: Record<InvoiceStatus, InvoiceStatus> = {
-  Unpaid: 'Pending',
-  Pending: 'Paid',
-  Paid: 'Unpaid',
-};
 
 export function OverviewPage() {
   const theme = useThemeStore((s) => s.theme);
-  const searchQuery = useUiStore((s) => s.globalSearchQuery);
+  const { data: overviewResponse, isLoading } = useOverviewAnalyticsQuery();
+  const analytics = overviewResponse?.data;
 
-  const [revenuePeriod, setRevenuePeriod] = useState<RevenuePeriod>('Yearly');
-  const [monthIndex, setMonthIndex] = useState(1); // January, 2026
-  const [selectedDay, setSelectedDay] = useState(11);
-  const [spendingTimeframe, setSpendingTimeframe] =
-    useState<SpendingTimeframe>('Last 30 Days');
-  const [invoices, setInvoices] = useState<InvoiceItem[]>(INITIAL_INVOICES);
+  const [chartMode, setChartMode] = useState<OverviewChartMode>('Activity');
+  const [donutMode, setDonutMode] =
+    useState<HeadcountDonutMode>('By Department');
+  const [monthIndex, setMonthIndex] = useState(1); // December 2026
+  const [selectedDay, setSelectedDay] = useState(6);
 
-  const paymentScore = useMemo(
-    () => computePaymentScore(invoices),
-    [invoices]
-  );
-
-  const activeMonth = CALENDAR_MONTHS[monthIndex] ?? CALENDAR_MONTHS[1];
-  const selectedDayMetric = useMemo(
-    () => getDayMetric(monthIndex, selectedDay),
-    [monthIndex, selectedDay]
-  );
-
-  function handleCycleInvoiceStatus(id: string) {
-    setInvoices((prev) =>
-      prev.map((inv) =>
-        inv.id === id ? { ...inv, status: STATUS_CYCLE[inv.status] } : inv
-      )
+  const activeMonth = useMemo(() => {
+    if (!analytics) return null;
+    return (
+      analytics.calendarMonths[monthIndex] ??
+      analytics.calendarMonths[1] ??
+      analytics.calendarMonths[0]
     );
-  }
+  }, [analytics, monthIndex]);
 
-  function handleAddInvoice(newInv: Omit<InvoiceItem, 'id'>) {
-    setInvoices((prev) => [
-      { ...newInv, id: `inv-${Date.now()}` },
-      ...prev,
-    ]);
+  const selectedDateKey = activeMonth
+    ? toCalendarDateKey(activeMonth.key, selectedDay)
+    : '2026-12-06';
+
+  const selectedDayEvents = useMemo(() => {
+    if (!analytics) return [];
+    return analytics.eventsByDate[selectedDateKey] ?? [];
+  }, [analytics, selectedDateKey]);
+
+  const selectedDateLabel = activeMonth
+    ? `${activeMonth.label.split(' ')[0]} ${selectedDay}, ${
+        activeMonth.label.split(' ')[1] ?? ''
+      }`
+    : 'Dec 6, 2026';
+
+  if (isLoading || !analytics) {
+    return (
+      <div
+        aria-label="Loading Overview Workspace"
+        className="flex flex-1 flex-col gap-4 p-4 sm:p-6 lg:p-7"
+      >
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+          <div className="lg:col-span-8 rounded-[24px] border border-[var(--border-card)] bg-[var(--bg-card)] p-6 space-y-4">
+            <Skeleton className="h-6 w-48" />
+            <Skeleton className="h-10 w-64" />
+            <Skeleton className="h-[210px] w-full rounded-2xl" />
+          </div>
+          <div className="lg:col-span-4 rounded-[24px] border border-[var(--border-card)] bg-[var(--bg-card)] p-5 space-y-4">
+            <Skeleton className="h-6 w-full" />
+            <Skeleton className="h-[220px] w-full rounded-2xl" />
+            <Skeleton className="h-16 w-full rounded-2xl" />
+          </div>
+        </div>
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-12">
+          {Array.from({ length: 3 }).map((_, i) => (
+            <div
+              key={i}
+              className="xl:col-span-4 rounded-[24px] border border-[var(--border-card)] bg-[var(--bg-card)] p-5 space-y-4"
+            >
+              <Skeleton className="h-6 w-40" />
+              <Skeleton className="h-44 w-full rounded-2xl" />
+            </div>
+          ))}
+        </div>
+      </div>
+    );
   }
 
   return (
     <div
-      aria-label="Overview Workspace"
+      aria-label="TeamBoard Overview Workspace"
       className="flex flex-1 flex-col gap-4 p-4 sm:p-6 lg:p-7"
     >
-      {/* Top Bento Row: Revenue (2/3) + Calendar (1/3) */}
+      {/* Top Bento Row: Workspace Activity (2/3) + Pulse Calendar (1/3) */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 items-stretch">
         <div className="lg:col-span-8 flex flex-col [&>section]:flex-1">
-          <RevenueCard
-            period={revenuePeriod}
-            onPeriodChange={setRevenuePeriod}
-            theme={theme}
+          <WorkspaceActivityCard
+            mode={chartMode}
+            onModeChange={setChartMode}
+            seriesByMode={analytics.seriesByMode}
           />
         </div>
 
         <div className="lg:col-span-4 flex flex-col [&>section]:flex-1">
-          <CalendarCard
+          <PulseCalendarCard
+            months={analytics.calendarMonths}
             monthIndex={monthIndex}
             onMonthIndexChange={setMonthIndex}
             selectedDay={selectedDay}
             onSelectDay={setSelectedDay}
+            eventsByDate={analytics.eventsByDate}
           />
         </div>
       </div>
 
-      {/* Bottom Bento Row: AI Assistant + Spending + Invoices */}
+      {/* Bottom Bento Row: TeamBoard Q&A + Headcount Donut + Recent Notices */}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-12 items-stretch">
         <div className="xl:col-span-4 flex flex-col [&>section]:flex-1">
-          <AiAssistantCard
+          <TeamAssistantCard
             context={{
-              revenue: REVENUE_DATASETS[revenuePeriod],
-              spending: SPENDING_DATASETS[spendingTimeframe],
-              invoices,
-              paymentScore,
-              selectedDateLabel: `${activeMonth.label.split(',')[0]} ${selectedDay}`,
-              selectedDayMetric,
+              analytics,
+              selectedDateKey,
+              selectedDateLabel,
+              selectedDayEvents,
             }}
           />
         </div>
 
         <div className="xl:col-span-4 flex flex-col [&>section]:flex-1">
-          <SpendingCard
-            timeframe={spendingTimeframe}
-            onTimeframeChange={setSpendingTimeframe}
+          <HeadcountDonutCard
+            mode={donutMode}
+            onModeChange={setDonutMode}
+            donutByMode={analytics.donutByMode}
             theme={theme}
-            searchQuery={searchQuery}
           />
         </div>
 
         <div className="md:col-span-2 xl:col-span-4 flex flex-col [&>section]:flex-1">
-          <InvoicesCard
-            invoices={invoices}
-            paymentScore={paymentScore}
-            searchQuery={searchQuery}
-            onCycleStatus={handleCycleInvoiceStatus}
-            onAddInvoice={handleAddInvoice}
+          <RecentNoticesCard
+            notices={analytics.recentNotices}
+            workspaceScore={analytics.workspaceScore}
           />
         </div>
       </div>
