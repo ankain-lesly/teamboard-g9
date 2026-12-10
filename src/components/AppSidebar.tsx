@@ -1,4 +1,5 @@
 import React from 'react';
+import { Link, useLocation } from 'react-router-dom';
 import {
   Building2,
   ChevronsUpDown,
@@ -14,7 +15,6 @@ import {
   DropdownMenu,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { ProfileMenuContent } from './ProfileMenuContent';
 import {
   Sidebar,
   SidebarContent,
@@ -31,17 +31,10 @@ import {
   SidebarSeparator,
   useSidebar,
 } from '@/components/ui/sidebar';
-import { USER_PROFILE } from '../data/dashboardData';
-import { ThemeMode } from '../types/dashboard';
-
-interface AppSidebarProps {
-  actionableInvoicesCount: number;
-  revenueDelta: string;
-  theme: ThemeMode;
-  onToggleTheme: () => void;
-  onOpenSearch: () => void;
-  onExportSummary: () => void;
-}
+import { useDepartmentsQuery } from '@/lib/api/departments.api';
+import { useDocumentCategoriesQuery } from '@/lib/api/documents.api';
+import { useSessionStore } from '../stores/useSessionStore';
+import { ProfileMenuContent } from './ProfileMenuContent';
 
 function BrandMark() {
   return (
@@ -105,59 +98,84 @@ function HomeDoorIcon({ active }: { active?: boolean }) {
   );
 }
 
-export function AppSidebar({
-  actionableInvoicesCount,
-  revenueDelta,
-  theme,
-  onToggleTheme,
-  onOpenSearch,
-  onExportSummary,
-}: AppSidebarProps) {
+export function AppSidebar() {
+  const { pathname } = useLocation();
   const { isMobile, setOpenMobile } = useSidebar();
+  const currentUser = useSessionStore((s) => s.currentUser);
+  const { data: departmentsData } = useDepartmentsQuery();
+  const { data: docCategoriesData } = useDocumentCategoriesQuery();
+
+  const departments = departmentsData?.data ?? [];
+  const totalActiveEmployees = departments.reduce(
+    (sum, d) => sum + d.employeeCount,
+    0
+  );
+  const totalAnnouncements = departments.reduce(
+    (sum, d) => sum + d.announcementCount,
+    0
+  );
+  const totalDocuments = (docCategoriesData?.data ?? []).reduce(
+    (sum, c) => sum + c.documentCount,
+    0
+  );
+
+  const fullName = currentUser.profile
+    ? `${currentUser.profile.firstName} ${currentUser.profile.lastName}`
+    : currentUser.email;
+  const initials = currentUser.profile
+    ? `${currentUser.profile.firstName[0] ?? ''}${
+        currentUser.profile.lastName[0] ?? ''
+      }`.toUpperCase()
+    : 'TB';
 
   const workspaceItems = [
     {
       id: 'overview',
+      to: '/',
       label: 'Overview',
-      isActive: true,
-      icon: <HomeDoorIcon active />,
+      isActive: pathname === '/',
+      icon: <HomeDoorIcon active={pathname === '/'} />,
       badge: 'Active',
       badgeClass:
         'bg-[#4B8DF8]/15 text-[#2563EB] dark:bg-[#6CA6FF]/20 dark:text-[#93C5FD] border-transparent',
     },
     {
       id: 'directory',
+      to: '/directory',
       label: 'Directory',
-      isActive: false,
+      isActive: pathname.startsWith('/directory'),
       icon: <Users className="h-4 w-4" strokeWidth={1.75} />,
-      badge: '24',
+      badge: String(totalActiveEmployees || 13),
       badgeClass:
         'bg-[var(--bg-elevated)] text-[var(--text-secondary)] border-[var(--border-subtle)]',
     },
     {
       id: 'announcements',
+      to: '/announcements',
       label: 'Announcements',
-      isActive: false,
+      isActive: pathname.startsWith('/announcements'),
       icon: <Megaphone className="h-4 w-4" strokeWidth={1.75} />,
-      badge: '5',
+      badge: String(totalAnnouncements || 8),
       badgeClass:
         'bg-[#16A34A]/12 text-[#15803D] dark:bg-[#22C55E]/15 dark:text-[#4ADE80] border-transparent',
     },
     {
       id: 'documents',
+      to: '/documents',
       label: 'Documents',
-      isActive: false,
+      isActive: pathname.startsWith('/documents'),
       icon: <FileText className="h-4 w-4" strokeWidth={1.75} />,
-      badge: '18',
+      badge: String(totalDocuments || 10),
       badgeClass:
         'bg-[#F97316]/15 text-[#C2410C] dark:bg-[#F97316]/20 dark:text-[#FDBA74] border-transparent',
     },
     {
       id: 'departments',
+      to: '/departments',
       label: 'Departments',
-      isActive: false,
+      isActive: pathname.startsWith('/departments'),
       icon: <Building2 className="h-4 w-4" strokeWidth={1.75} />,
-      badge: '6',
+      badge: String(departments.length || 6),
       badgeClass:
         'bg-[var(--bg-elevated)] text-[var(--text-secondary)] border-[var(--border-subtle)]',
     },
@@ -165,26 +183,39 @@ export function AppSidebar({
 
   const systemItems: Array<{
     id: string;
+    to: string;
     label: string;
     icon: React.ReactNode;
     badge?: string;
   }> = [
     {
       id: 'feedback',
+      to: '/feedback',
       label: 'Feedback',
       icon: <MessageSquarePlus className="h-4 w-4" strokeWidth={1.75} />,
     },
     {
       id: 'settings',
+      to: '/settings',
       label: 'Settings',
       icon: <Settings className="h-4 w-4" strokeWidth={1.75} />,
     },
   ];
 
+  function handleNavClick() {
+    if (isMobile) {
+      setOpenMobile(false);
+    }
+  }
+
   return (
     <Sidebar variant="inset" collapsible="icon">
       <SidebarHeader className="px-3 pt-4 pb-2">
-        <div className="flex items-center gap-2.5 overflow-hidden px-1 py-1">
+        <Link
+          to="/"
+          onClick={handleNavClick}
+          className="flex items-center gap-2.5 overflow-hidden px-1 py-1 rounded-xl hover:bg-sidebar-accent/50 transition-colors"
+        >
           <BrandMark />
           <div className="flex min-w-0 flex-1 flex-col group-data-[collapsible=icon]:hidden">
             <span className="font-display text-sm font-semibold tracking-tight text-sidebar-foreground truncate">
@@ -200,7 +231,7 @@ export function AppSidebar({
           >
             Pro
           </Badge>
-        </div>
+        </Link>
       </SidebarHeader>
 
       <SidebarSeparator />
@@ -218,6 +249,7 @@ export function AppSidebar({
                     isActive={item.isActive}
                     tooltip={item.label}
                     aria-current={item.isActive ? 'page' : undefined}
+                    render={<Link to={item.to} onClick={handleNavClick} />}
                     className={`h-9 rounded-xl px-2.5 transition-colors ${
                       item.isActive
                         ? 'bg-[#111318] text-white hover:bg-[#111318]/90 hover:text-white dark:bg-white dark:text-[#111215] dark:hover:bg-white/95 dark:hover:text-[#111215] font-medium shadow-xs'
@@ -250,24 +282,34 @@ export function AppSidebar({
           </SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu className="gap-1">
-              {systemItems.map((item) => (
-                <SidebarMenuItem key={item.id}>
-                  <SidebarMenuButton
-                    tooltip={item.label}
-                    className="h-9 rounded-xl px-2.5 text-[var(--text-secondary)] hover:bg-sidebar-accent hover:text-sidebar-foreground"
-                  >
-                    {item.icon}
-                    <span>{item.label}</span>
-                  </SidebarMenuButton>
-                  {item.badge && (
-                    <SidebarMenuBadge className="right-2">
-                      <span className="inline-flex items-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--text-secondary)] tabular-nums leading-none">
-                        {item.badge}
-                      </span>
-                    </SidebarMenuBadge>
-                  )}
-                </SidebarMenuItem>
-              ))}
+              {systemItems.map((item) => {
+                const isActive = pathname.startsWith(item.to);
+                return (
+                  <SidebarMenuItem key={item.id}>
+                    <SidebarMenuButton
+                      isActive={isActive}
+                      tooltip={item.label}
+                      aria-current={isActive ? 'page' : undefined}
+                      render={<Link to={item.to} onClick={handleNavClick} />}
+                      className={`h-9 rounded-xl px-2.5 transition-colors ${
+                        isActive
+                          ? 'bg-[#111318] text-white hover:bg-[#111318]/90 hover:text-white dark:bg-white dark:text-[#111215] dark:hover:bg-white/95 dark:hover:text-[#111215] font-medium shadow-xs'
+                          : 'text-[var(--text-secondary)] hover:bg-sidebar-accent hover:text-sidebar-foreground'
+                      }`}
+                    >
+                      {item.icon}
+                      <span>{item.label}</span>
+                    </SidebarMenuButton>
+                    {item.badge && (
+                      <SidebarMenuBadge className="right-2">
+                        <span className="inline-flex items-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--text-secondary)] tabular-nums leading-none">
+                          {item.badge}
+                        </span>
+                      </SidebarMenuBadge>
+                    )}
+                  </SidebarMenuItem>
+                );
+              })}
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
@@ -275,7 +317,7 @@ export function AppSidebar({
 
       <SidebarSeparator />
 
-      {/* Sidebar Bottom Profile Dropdown (Theme, Export, Search, Sign Out) */}
+      {/* Sidebar Bottom Profile Dropdown */}
       <SidebarFooter className="p-2">
         <SidebarMenu>
           <SidebarMenuItem>
@@ -284,43 +326,37 @@ export function AppSidebar({
                 render={
                   <SidebarMenuButton
                     size="lg"
-                    tooltip={USER_PROFILE.name}
+                    tooltip={fullName}
                     className="h-12 rounded-xl px-2 hover:bg-sidebar-accent data-open:bg-sidebar-accent"
                   />
                 }
               >
                 <Avatar className="h-8 w-8 rounded-full shrink-0">
                   <AvatarImage
-                    src={USER_PROFILE.avatarUrl}
-                    alt={USER_PROFILE.name}
+                    src={currentUser.profile?.avatarUrl ?? undefined}
+                    alt={fullName}
                     referrerPolicy="no-referrer"
                   />
                   <AvatarFallback className="bg-[var(--accent-blue)] text-xs font-semibold text-white">
-                    EP
+                    {initials}
                   </AvatarFallback>
                 </Avatar>
                 <div className="grid flex-1 text-left leading-tight group-data-[collapsible=icon]:hidden">
                   <span className="truncate text-xs font-semibold text-sidebar-foreground">
-                    {USER_PROFILE.name}
+                    {fullName}
                   </span>
                   <span className="truncate text-[11px] text-muted-foreground">
-                    {USER_PROFILE.email}
+                    {currentUser.email}
                   </span>
                 </div>
                 <ChevronsUpDown className="ml-auto h-4 w-4 text-muted-foreground group-data-[collapsible=icon]:hidden" />
               </DropdownMenuTrigger>
 
               <ProfileMenuContent
-                theme={theme}
-                onToggleTheme={onToggleTheme}
-                onOpenSearch={() => {
-                  if (isMobile) setOpenMobile(false);
-                  onOpenSearch();
-                }}
-                onExportSummary={onExportSummary}
                 side={isMobile ? 'top' : 'right'}
                 align="end"
                 sideOffset={8}
+                onActionComplete={handleNavClick}
               />
             </DropdownMenu>
           </SidebarMenuItem>

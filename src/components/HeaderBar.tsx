@@ -1,4 +1,5 @@
 import React from 'react';
+import { Link, useLocation } from 'react-router-dom';
 import { Bell, Check, ChevronDown, Moon, Search, Sun } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
@@ -27,31 +28,44 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
-import { USER_PROFILE } from '../data/dashboardData';
-import { NotificationItem, ThemeMode } from '../types/dashboard';
+import { useSessionStore } from '../stores/useSessionStore';
+import { useThemeStore } from '../stores/useThemeStore';
+import { useUiStore } from '../stores/useUiStore';
 import { ProfileMenuContent } from './ProfileMenuContent';
 
-interface HeaderBarProps {
-  theme: ThemeMode;
-  onToggleTheme: () => void;
-  searchQuery: string;
-  onOpenSearch: () => void;
-  onExportSummary: () => void;
-  notifications: NotificationItem[];
-  onMarkAllRead: () => void;
-}
+const ROUTE_TITLES: Array<{ path: string; title: string }> = [
+  { path: '/directory', title: 'Directory' },
+  { path: '/announcements', title: 'Announcements' },
+  { path: '/documents', title: 'Documents' },
+  { path: '/departments', title: 'Departments' },
+  { path: '/feedback', title: 'Feedback' },
+  { path: '/settings', title: 'Settings' },
+];
 
-export function HeaderBar({
-  theme,
-  onToggleTheme,
-  searchQuery,
-  onOpenSearch,
-  onExportSummary,
-  notifications,
-  onMarkAllRead,
-}: HeaderBarProps) {
+export function HeaderBar() {
+  const { pathname } = useLocation();
+  const theme = useThemeStore((s) => s.theme);
+  const toggleTheme = useThemeStore((s) => s.toggleTheme);
+  const currentUser = useSessionStore((s) => s.currentUser);
+  const searchQuery = useUiStore((s) => s.globalSearchQuery);
+  const setSearchSheetOpen = useUiStore((s) => s.setSearchSheetOpen);
+  const notifications = useUiStore((s) => s.notifications);
+  const markAllRead = useUiStore((s) => s.markAllNotificationsRead);
+
   const unreadCount = notifications.filter((n) => n.unread).length;
   const hasSearchFilter = searchQuery.trim().length > 0;
+
+  const activeTitle =
+    ROUTE_TITLES.find((r) => pathname.startsWith(r.path))?.title ?? 'Overview';
+
+  const fullName = currentUser.profile
+    ? `${currentUser.profile.firstName} ${currentUser.profile.lastName}`
+    : currentUser.email;
+  const initials = currentUser.profile
+    ? `${currentUser.profile.firstName[0] ?? ''}${
+        currentUser.profile.lastName[0] ?? ''
+      }`.toUpperCase()
+    : 'TB';
 
   return (
     <header className="sticky top-0 z-20 flex items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-shell)]/90 px-4 py-3 backdrop-blur-md sm:px-6 lg:px-7">
@@ -70,7 +84,7 @@ export function HeaderBar({
           <BreadcrumbList>
             <BreadcrumbItem className="hidden sm:inline-flex">
               <BreadcrumbLink
-                href="#overview"
+                render={<Link to="/" />}
                 className="text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
               >
                 TeamBoard
@@ -78,11 +92,8 @@ export function HeaderBar({
             </BreadcrumbItem>
             <BreadcrumbSeparator className="hidden sm:inline-flex text-[var(--text-muted)]" />
             <BreadcrumbItem>
-              <BreadcrumbPage
-                id="overview"
-                className="font-display text-fluid-card-title font-semibold tracking-tight text-[var(--text-primary)] truncate"
-              >
-                Overview
+              <BreadcrumbPage className="font-display text-fluid-card-title font-semibold tracking-tight text-[var(--text-primary)] truncate">
+                {activeTitle}
               </BreadcrumbPage>
             </BreadcrumbItem>
           </BreadcrumbList>
@@ -96,7 +107,7 @@ export function HeaderBar({
           type="button"
           variant="outline"
           size="icon"
-          onClick={onOpenSearch}
+          onClick={() => setSearchSheetOpen(true)}
           aria-label="Open search sheet"
           className="relative inline-flex md:hidden h-9 w-9 shrink-0 rounded-full border-[var(--border-card)] bg-[var(--bg-card)] text-[var(--text-primary)] hover:bg-[var(--bg-elevated)]"
         >
@@ -112,7 +123,7 @@ export function HeaderBar({
         {/* Desktop Search Sheet Trigger Pill */}
         <button
           type="button"
-          onClick={onOpenSearch}
+          onClick={() => setSearchSheetOpen(true)}
           aria-label="Open search sheet"
           className="hidden md:flex h-9 w-[210px] lg:w-[244px] items-center justify-between gap-2 rounded-full border border-[var(--border-card)] bg-[var(--bg-card)] px-3.5 text-left text-xs transition-colors hover:border-[var(--accent-blue)]/60 hover:bg-[var(--bg-elevated)]"
         >
@@ -128,7 +139,7 @@ export function HeaderBar({
                   : 'text-[var(--text-muted)]'
               }`}
             >
-              {hasSearchFilter ? searchQuery : 'Search'}
+              {hasSearchFilter ? searchQuery : 'Search TeamBoard...'}
             </span>
           </span>
           <kbd className="shrink-0 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-1.5 py-0.5 font-mono text-[10px] font-medium text-[var(--text-muted)]">
@@ -144,7 +155,7 @@ export function HeaderBar({
                 type="button"
                 variant="outline"
                 size="icon"
-                onClick={onToggleTheme}
+                onClick={toggleTheme}
                 aria-label={
                   theme === 'dark'
                     ? 'Switch to light mode'
@@ -179,34 +190,26 @@ export function HeaderBar({
           >
             <Avatar className="h-6 w-6">
               <AvatarImage
-                src={USER_PROFILE.avatarUrl}
-                alt={USER_PROFILE.name}
+                src={currentUser.profile?.avatarUrl ?? undefined}
+                alt={fullName}
                 referrerPolicy="no-referrer"
               />
               <AvatarFallback className="bg-[var(--accent-blue)] text-[10px] font-semibold text-white">
-                EP
+                {initials}
               </AvatarFallback>
             </Avatar>
             <div className="hidden lg:flex flex-col items-start text-left leading-tight">
               <span className="text-xs font-medium text-[var(--text-primary)] whitespace-nowrap">
-                {USER_PROFILE.name}
+                {fullName}
               </span>
               <span className="text-[10px] text-[var(--text-muted)] whitespace-nowrap">
-                {USER_PROFILE.email}
+                {currentUser.email}
               </span>
             </div>
             <ChevronDown className="hidden md:block h-3.5 w-3.5 text-[var(--text-muted)]" />
           </DropdownMenuTrigger>
 
-          <ProfileMenuContent
-            theme={theme}
-            onToggleTheme={onToggleTheme}
-            onOpenSearch={onOpenSearch}
-            onExportSummary={onExportSummary}
-            side="bottom"
-            align="end"
-            sideOffset={8}
-          />
+          <ProfileMenuContent side="bottom" align="end" sideOffset={8} />
         </DropdownMenu>
 
         {/* Notifications Popover */}
@@ -255,7 +258,7 @@ export function HeaderBar({
               {unreadCount > 0 && (
                 <button
                   type="button"
-                  onClick={onMarkAllRead}
+                  onClick={markAllRead}
                   className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--accent-blue)] hover:underline"
                 >
                   <Check className="h-3 w-3" />

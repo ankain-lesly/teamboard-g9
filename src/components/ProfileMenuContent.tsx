@@ -1,5 +1,13 @@
 import React from 'react';
-import { Download, LogOut, Moon, Sparkles, Sun } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import {
+  LogOut,
+  Moon,
+  Settings,
+  ShieldCheck,
+  Sparkles,
+  Sun,
+} from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -7,56 +15,97 @@ import {
   DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
 } from '@/components/ui/dropdown-menu';
-import { USER_PROFILE } from '../data/dashboardData';
-import { ThemeMode } from '../types/dashboard';
+import { useSwitchRoleMutation } from '@/lib/api/auth.api';
+import { Role } from '@/lib/types';
+import { useSessionStore } from '../stores/useSessionStore';
+import { useThemeStore } from '../stores/useThemeStore';
+import { useUiStore } from '../stores/useUiStore';
 
 interface ProfileMenuContentProps {
-  theme: ThemeMode;
-  onToggleTheme: () => void;
-  onOpenSearch: () => void;
-  onExportSummary: () => void;
   side?: 'top' | 'right' | 'bottom' | 'left';
   align?: 'start' | 'center' | 'end';
   sideOffset?: number;
+  onActionComplete?: () => void;
 }
 
+const ROLE_LABELS: Record<Role, string> = {
+  [Role.ADMIN]: 'Admin',
+  [Role.EMPLOYEE]: 'Employee',
+  [Role.VIEWER]: 'Viewer',
+};
+
 export function ProfileMenuContent({
-  theme,
-  onToggleTheme,
-  onOpenSearch,
-  onExportSummary,
   side = 'bottom',
   align = 'end',
   sideOffset = 8,
+  onActionComplete,
 }: ProfileMenuContentProps) {
+  const navigate = useNavigate();
+  const theme = useThemeStore((s) => s.theme);
+  const toggleTheme = useThemeStore((s) => s.toggleTheme);
+  const currentUser = useSessionStore((s) => s.currentUser);
+  const setSearchSheetOpen = useUiStore((s) => s.setSearchSheetOpen);
+  const showToast = useUiStore((s) => s.showToast);
+  const switchRoleMutation = useSwitchRoleMutation();
+
+  const fullName = currentUser.profile
+    ? `${currentUser.profile.firstName} ${currentUser.profile.lastName}`
+    : currentUser.email;
+  const initials = currentUser.profile
+    ? `${currentUser.profile.firstName[0] ?? ''}${
+        currentUser.profile.lastName[0] ?? ''
+      }`.toUpperCase()
+    : 'TB';
+  const roleLabel = ROLE_LABELS[currentUser.role];
+
+  function handleRoleChange(nextRole: string) {
+    if (
+      nextRole === Role.ADMIN ||
+      nextRole === Role.EMPLOYEE ||
+      nextRole === Role.VIEWER
+    ) {
+      switchRoleMutation.mutate(nextRole, {
+        onSuccess: () => {
+          showToast(`Switched preview role to ${ROLE_LABELS[nextRole]}`);
+          onActionComplete?.();
+        },
+      });
+    }
+  }
+
   return (
     <DropdownMenuContent
       side={side}
       align={align}
       sideOffset={sideOffset}
-      className="w-60 rounded-2xl border border-[var(--border-card)] bg-[var(--bg-card)] p-1.5 text-[var(--text-primary)] shadow-xl"
+      className="w-64 rounded-2xl border border-[var(--border-card)] bg-[var(--bg-card)] p-1.5 text-[var(--text-primary)] shadow-xl"
     >
       <DropdownMenuGroup>
         <DropdownMenuLabel className="px-2.5 py-2">
           <div className="flex items-center gap-2.5">
             <Avatar className="h-8 w-8">
               <AvatarImage
-                src={USER_PROFILE.avatarUrl}
-                alt={USER_PROFILE.name}
+                src={currentUser.profile?.avatarUrl ?? undefined}
+                alt={fullName}
                 referrerPolicy="no-referrer"
               />
-              <AvatarFallback className="bg-[var(--accent-blue)] text-xs text-white">
-                EP
+              <AvatarFallback className="bg-[var(--accent-blue)] text-xs font-semibold text-white">
+                {initials}
               </AvatarFallback>
             </Avatar>
             <div className="min-w-0">
               <p className="truncate text-xs font-semibold text-[var(--text-primary)]">
-                {USER_PROFILE.name}
+                {fullName}
               </p>
               <p className="truncate text-[11px] font-normal text-[var(--text-secondary)]">
-                {USER_PROFILE.role} · {USER_PROFILE.email}
+                {roleLabel} · {currentUser.email}
               </p>
             </div>
           </div>
@@ -67,7 +116,10 @@ export function ProfileMenuContent({
 
       <DropdownMenuGroup>
         <DropdownMenuItem
-          onClick={onToggleTheme}
+          onClick={() => {
+            toggleTheme();
+            onActionComplete?.();
+          }}
           className="flex items-center justify-between rounded-xl px-2.5 py-2 text-xs font-medium"
         >
           <span className="inline-flex items-center gap-2">
@@ -88,19 +140,57 @@ export function ProfileMenuContent({
         </DropdownMenuItem>
 
         <DropdownMenuItem
-          onClick={onOpenSearch}
+          onClick={() => {
+            onActionComplete?.();
+            setSearchSheetOpen(true);
+          }}
           className="rounded-xl px-2.5 py-2 text-xs font-medium"
         >
           <Sparkles className="h-3.5 w-3.5 text-[var(--accent-blue)]" />
           <span>Quick Search</span>
         </DropdownMenuItem>
 
+        <DropdownMenuSub>
+          <DropdownMenuSubTrigger className="rounded-xl px-2.5 py-2 text-xs font-medium">
+            <ShieldCheck className="h-3.5 w-3.5 text-[var(--text-secondary)]" />
+            <span className="flex-1">Role: {roleLabel}</span>
+          </DropdownMenuSubTrigger>
+          <DropdownMenuSubContent className="w-44 rounded-xl border border-[var(--border-card)] bg-[var(--bg-card)] p-1 text-[var(--text-primary)] shadow-xl">
+            <DropdownMenuRadioGroup
+              value={currentUser.role}
+              onValueChange={handleRoleChange}
+            >
+              <DropdownMenuRadioItem
+                value={Role.ADMIN}
+                className="rounded-lg text-xs"
+              >
+                Admin (Full Access)
+              </DropdownMenuRadioItem>
+              <DropdownMenuRadioItem
+                value={Role.EMPLOYEE}
+                className="rounded-lg text-xs"
+              >
+                Employee (Standard)
+              </DropdownMenuRadioItem>
+              <DropdownMenuRadioItem
+                value={Role.VIEWER}
+                className="rounded-lg text-xs"
+              >
+                Viewer (Read Only)
+              </DropdownMenuRadioItem>
+            </DropdownMenuRadioGroup>
+          </DropdownMenuSubContent>
+        </DropdownMenuSub>
+
         <DropdownMenuItem
-          onClick={onExportSummary}
+          onClick={() => {
+            onActionComplete?.();
+            navigate('/settings');
+          }}
           className="rounded-xl px-2.5 py-2 text-xs font-medium"
         >
-          <Download className="h-3.5 w-3.5 text-[var(--text-secondary)]" />
-          <span>Export Overview CSV</span>
+          <Settings className="h-3.5 w-3.5 text-[var(--text-secondary)]" />
+          <span>Account Settings</span>
         </DropdownMenuItem>
       </DropdownMenuGroup>
 
@@ -109,6 +199,10 @@ export function ProfileMenuContent({
       <DropdownMenuGroup>
         <DropdownMenuItem
           variant="destructive"
+          onClick={() => {
+            onActionComplete?.();
+            showToast('Signed out of simulated session preview', 'info');
+          }}
           className="rounded-xl px-2.5 py-2 text-xs font-medium"
         >
           <LogOut className="h-3.5 w-3.5" />

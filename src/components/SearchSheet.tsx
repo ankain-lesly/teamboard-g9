@@ -1,12 +1,15 @@
 import React, { useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
+  ArrowRight,
+  Building2,
   FileText,
-  PieChart,
+  Megaphone,
   Search,
-  TrendingUp,
+  Users,
   X,
 } from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -16,81 +19,106 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet';
-import { REVENUE_DATASETS, SPENDING_DATASETS } from '../data/dashboardData';
+import { useInfiniteAnnouncementsQuery } from '@/lib/api/announcements.api';
+import { useDepartmentsQuery } from '@/lib/api/departments.api';
+import { useInfiniteDocumentsQuery } from '@/lib/api/documents.api';
+import { useInfiniteEmployeesQuery } from '@/lib/api/employees.api';
 import {
-  InvoiceItem,
-  RevenuePeriod,
-  SpendingTimeframe,
-} from '../types/dashboard';
+  useAnnouncementsFilterStore,
+  useDirectoryFilterStore,
+  useDocumentsFilterStore,
+} from '../stores/usePageFiltersStore';
+import { useUiStore } from '../stores/useUiStore';
 
-interface SearchSheetProps {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  searchQuery: string;
-  onSearchChange: (value: string) => void;
-  invoices: InvoiceItem[];
-  revenuePeriod: RevenuePeriod;
-  spendingTimeframe: SpendingTimeframe;
-  onSelectPeriod: (period: RevenuePeriod) => void;
-  onCycleInvoiceStatus: (id: string) => void;
-}
+const QUICK_ROUTES = [
+  { label: 'Overview', to: '/', hint: 'Executive dashboard' },
+  { label: 'Directory', to: '/directory', hint: 'Search employees & roles' },
+  {
+    label: 'Announcements',
+    to: '/announcements',
+    hint: 'Company notice board',
+  },
+  { label: 'Documents', to: '/documents', hint: 'Shared policies & files' },
+  { label: 'Departments', to: '/departments', hint: 'Teams & headcount' },
+  { label: 'Feedback', to: '/feedback', hint: 'Submit workspace feedback' },
+  { label: 'Settings', to: '/settings', hint: 'Profile & role simulator' },
+];
 
-export function SearchSheet({
-  open,
-  onOpenChange,
-  searchQuery,
-  onSearchChange,
-  invoices,
-  revenuePeriod,
-  spendingTimeframe,
-  onSelectPeriod,
-  onCycleInvoiceStatus,
-}: SearchSheetProps) {
+export function SearchSheet() {
+  const navigate = useNavigate();
+  const open = useUiStore((s) => s.searchSheetOpen);
+  const setOpen = useUiStore((s) => s.setSearchSheetOpen);
+  const searchQuery = useUiStore((s) => s.globalSearchQuery);
+  const setSearchQuery = useUiStore((s) => s.setGlobalSearchQuery);
+
   const q = searchQuery.trim().toLowerCase();
 
-  const matchingInvoices = useMemo(() => {
-    if (!q) return invoices.slice(0, 4);
-    return invoices.filter(
-      (inv) =>
-        inv.clientName.toLowerCase().includes(q) ||
-        inv.status.toLowerCase().includes(q) ||
-        inv.dueDateLabel.toLowerCase().includes(q)
-    );
-  }, [invoices, q]);
+  const { data: employeesData } = useInfiniteEmployeesQuery({ search: q });
+  const { data: announcementsData } = useInfiniteAnnouncementsQuery({
+    search: q,
+  });
+  const { data: documentsData } = useInfiniteDocumentsQuery({ search: q });
+  const { data: departmentsData } = useDepartmentsQuery();
 
-  const matchingCategories = useMemo(() => {
-    const cats = SPENDING_DATASETS[spendingTimeframe].categories;
-    if (!q) return cats;
-    return cats.filter((c) => c.label.toLowerCase().includes(q));
-  }, [spendingTimeframe, q]);
+  const employees = useMemo(
+    () => (employeesData?.pages.flatMap((p) => p.data) ?? []).slice(0, 4),
+    [employeesData]
+  );
 
-  const matchingRevenueBars = useMemo(() => {
-    const bars = REVENUE_DATASETS[revenuePeriod].bars;
-    if (!q) return bars.slice(0, 4);
-    return bars.filter(
-      (b) =>
-        b.label.toLowerCase().includes(q) ||
-        b.displayValue.toLowerCase().includes(q)
+  const announcements = useMemo(
+    () => (announcementsData?.pages.flatMap((p) => p.data) ?? []).slice(0, 3),
+    [announcementsData]
+  );
+
+  const documents = useMemo(
+    () => (documentsData?.pages.flatMap((p) => p.data) ?? []).slice(0, 4),
+    [documentsData]
+  );
+
+  const departments = useMemo(() => {
+    const list = departmentsData?.data ?? [];
+    if (!q) return list.slice(0, 4);
+    return list
+      .filter(
+        (d) =>
+          d.name.toLowerCase().includes(q) ||
+          (d.description ?? '').toLowerCase().includes(q)
+      )
+      .slice(0, 4);
+  }, [departmentsData, q]);
+
+  const matchingRoutes = useMemo(() => {
+    if (!q) return QUICK_ROUTES.slice(0, 4);
+    return QUICK_ROUTES.filter(
+      (r) =>
+        r.label.toLowerCase().includes(q) || r.hint.toLowerCase().includes(q)
     );
-  }, [revenuePeriod, q]);
+  }, [q]);
 
   const hasResults =
-    matchingInvoices.length > 0 ||
-    matchingCategories.length > 0 ||
-    matchingRevenueBars.length > 0;
+    employees.length > 0 ||
+    announcements.length > 0 ||
+    documents.length > 0 ||
+    departments.length > 0 ||
+    matchingRoutes.length > 0;
+
+  function goTo(path: string) {
+    setOpen(false);
+    navigate(path);
+  }
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
+    <Sheet open={open} onOpenChange={setOpen}>
       <SheetContent
         side="right"
         className="flex w-full flex-col border-l border-[var(--border-card)] bg-[var(--bg-card)] p-0 text-[var(--text-primary)] sm:max-w-md"
       >
         <SheetHeader className="border-b border-[var(--border-subtle)] px-5 py-4">
           <SheetTitle className="text-base font-semibold text-[var(--text-primary)]">
-            Search Overview
+            Search TeamBoard
           </SheetTitle>
           <SheetDescription className="text-xs text-[var(--text-secondary)]">
-            Filter invoices, spending categories, and revenue periods across your workspace.
+            Jump to employees, announcements, shared documents, or departments.
           </SheetDescription>
         </SheetHeader>
 
@@ -104,15 +132,15 @@ export function SearchSheet({
               autoFocus
               type="search"
               value={searchQuery}
-              onChange={(e) => onSearchChange(e.target.value)}
-              placeholder="Search clients, categories, or months..."
-              aria-label="Search dashboard records"
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search people, notices, files, teams..."
+              aria-label="Search TeamBoard workspace"
               className="h-10 rounded-full border-[var(--border-card)] bg-[var(--bg-elevated)] pl-10 pr-9 text-sm"
             />
             {searchQuery && (
               <button
                 type="button"
-                onClick={() => onSearchChange('')}
+                onClick={() => setSearchQuery('')}
                 aria-label="Clear search query"
                 className="absolute right-3 top-1/2 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--bg-card)] hover:text-[var(--text-primary)]"
               >
@@ -129,141 +157,235 @@ export function SearchSheet({
                 No matches for &ldquo;{searchQuery}&rdquo;
               </p>
               <p className="mt-1 text-xs text-[var(--text-secondary)]">
-                Try searching for a client name, invoice status, or expense category.
+                Try searching by teammate name, announcement title, or file name.
               </p>
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
-                onClick={() => onSearchChange('')}
+                onClick={() => setSearchQuery('')}
                 className="mt-3 rounded-full"
               >
-                Reset filter
+                Reset search
               </Button>
             </div>
           ) : (
             <>
-              {/* Invoices Matches */}
-              {matchingInvoices.length > 0 && (
+              {/* Employees */}
+              {employees.length > 0 && (
+                <div>
+                  <div className="mb-2 flex items-center justify-between">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--text-secondary)]">
+                      <Users className="h-3.5 w-3.5" />
+                      People
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        useDirectoryFilterStore.getState().setSearch(searchQuery);
+                        goTo('/directory');
+                      }}
+                      className="text-[11px] font-medium text-[var(--accent-blue)] hover:underline"
+                    >
+                      View directory
+                    </button>
+                  </div>
+                  <div className="divide-y divide-[var(--border-subtle)] rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3">
+                    {employees.map((emp) => {
+                      const name = `${emp.firstName} ${emp.lastName}`;
+                      const initials = `${emp.firstName[0] ?? ''}${
+                        emp.lastName[0] ?? ''
+                      }`.toUpperCase();
+                      return (
+                        <button
+                          key={emp.id}
+                          type="button"
+                          onClick={() => {
+                            useDirectoryFilterStore.getState().reset();
+                            useDirectoryFilterStore.getState().setSearch(name);
+                            goTo('/directory');
+                          }}
+                          className="flex w-full items-center justify-between gap-2.5 py-2.5 text-left text-xs transition-colors hover:opacity-85"
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <Avatar className="h-7 w-7 shrink-0">
+                              <AvatarImage
+                                src={emp.avatarUrl ?? undefined}
+                                alt={name}
+                              />
+                              <AvatarFallback className="bg-[var(--accent-blue)]/15 text-[10px] font-semibold text-[var(--accent-blue)]">
+                                {initials}
+                              </AvatarFallback>
+                            </Avatar>
+                            <div className="min-w-0">
+                              <p className="truncate font-medium text-[var(--text-primary)]">
+                                {name}
+                              </p>
+                              <p className="truncate text-[11px] text-[var(--text-muted)]">
+                                {emp.jobTitle} · {emp.department.name}
+                              </p>
+                            </div>
+                          </div>
+                          <ArrowRight className="h-3.5 w-3.5 shrink-0 text-[var(--text-muted)]" />
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* Announcements */}
+              {announcements.length > 0 && (
+                <div>
+                  <div className="mb-2 flex items-center justify-between">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--text-secondary)]">
+                      <Megaphone className="h-3.5 w-3.5" />
+                      Announcements
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        useAnnouncementsFilterStore
+                          .getState()
+                          .setSearch(searchQuery);
+                        goTo('/announcements');
+                      }}
+                      className="text-[11px] font-medium text-[var(--accent-blue)] hover:underline"
+                    >
+                      All notices
+                    </button>
+                  </div>
+                  <div className="space-y-1.5">
+                    {announcements.map((ann) => (
+                      <button
+                        key={ann.id}
+                        type="button"
+                        onClick={() => {
+                          useAnnouncementsFilterStore.getState().reset();
+                          useAnnouncementsFilterStore
+                            .getState()
+                            .setSearch(ann.title);
+                          goTo('/announcements');
+                        }}
+                        className="flex w-full flex-col rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2 text-left text-xs transition-colors hover:border-[var(--accent-blue)]/50"
+                      >
+                        <span className="truncate font-medium text-[var(--text-primary)]">
+                          {ann.title}
+                        </span>
+                        <span className="mt-0.5 text-[11px] text-[var(--text-muted)]">
+                          {ann.department?.name ?? 'Company-Wide'} ·{' '}
+                          {ann.isPinned ? 'Pinned' : 'Notice'}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Documents */}
+              {documents.length > 0 && (
                 <div>
                   <div className="mb-2 flex items-center justify-between">
                     <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--text-secondary)]">
                       <FileText className="h-3.5 w-3.5" />
-                      Invoices
+                      Documents
                     </span>
-                    <span className="text-[11px] text-[var(--text-muted)] tabular-nums">
-                      {matchingInvoices.length} shown
-                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        useDocumentsFilterStore.getState().setSearch(searchQuery);
+                        goTo('/documents');
+                      }}
+                      className="text-[11px] font-medium text-[var(--accent-blue)] hover:underline"
+                    >
+                      All files
+                    </button>
                   </div>
-                  <div className="divide-y divide-[var(--border-subtle)] rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3.5">
-                    {matchingInvoices.map((inv) => (
-                      <div
-                        key={inv.id}
-                        className="flex items-center justify-between gap-2 py-2.5 text-xs"
+                  <div className="space-y-1.5">
+                    {documents.map((doc) => (
+                      <button
+                        key={doc.id}
+                        type="button"
+                        onClick={() => {
+                          useDocumentsFilterStore.getState().reset();
+                          useDocumentsFilterStore
+                            .getState()
+                            .setSearch(doc.title);
+                          goTo('/documents');
+                        }}
+                        className="flex w-full items-center justify-between gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2 text-left text-xs transition-colors hover:border-[var(--accent-blue)]/50"
                       >
                         <div className="min-w-0">
                           <p className="truncate font-medium text-[var(--text-primary)]">
-                            {inv.clientName}
+                            {doc.title}
                           </p>
-                          <p className="text-[11px] text-[var(--text-muted)]">
-                            Due {inv.dueDateLabel} · {inv.relativeDue}
+                          <p className="truncate text-[11px] text-[var(--text-muted)]">
+                            {doc.category.name} · {doc.fileName}
                           </p>
                         </div>
-                        <div className="flex items-center gap-2 shrink-0">
-                          <button
-                            type="button"
-                            onClick={() => onCycleInvoiceStatus(inv.id)}
-                            className="rounded-full border border-[var(--border-card)] bg-[var(--bg-card)] px-2 py-0.5 text-[10.5px] font-medium text-[var(--text-primary)] hover:border-[var(--accent-blue)]"
-                          >
-                            {inv.status}
-                          </button>
-                          <span className="font-semibold text-[var(--text-primary)] tabular-nums">
-                            ${inv.amount.toFixed(2)}
-                          </span>
-                        </div>
-                      </div>
+                        <ArrowRight className="h-3.5 w-3.5 shrink-0 text-[var(--text-muted)]" />
+                      </button>
                     ))}
                   </div>
                 </div>
               )}
 
-              {/* Spending Categories Matches */}
-              {matchingCategories.length > 0 && (
+              {/* Departments */}
+              {departments.length > 0 && (
                 <div>
                   <div className="mb-2 flex items-center justify-between">
                     <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--text-secondary)]">
-                      <PieChart className="h-3.5 w-3.5" />
-                      Spending ({spendingTimeframe})
+                      <Building2 className="h-3.5 w-3.5" />
+                      Departments
                     </span>
-                  </div>
-                  <div className="grid grid-cols-1 gap-1.5">
-                    {matchingCategories.map((cat) => (
-                      <div
-                        key={cat.id}
-                        className="flex items-center justify-between rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2 text-xs"
-                      >
-                        <div className="flex items-center gap-2">
-                          <span
-                            aria-hidden="true"
-                            className="h-2 w-2 rounded-full"
-                            style={{ backgroundColor: cat.colorDark }}
-                          />
-                          <span className="font-medium text-[var(--text-primary)]">
-                            {cat.label}
-                          </span>
-                        </div>
-                        <span className="font-medium text-[var(--text-secondary)] tabular-nums">
-                          ${cat.amount.toLocaleString()} ({cat.percentage}%)
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* Revenue Period Highlights */}
-              {matchingRevenueBars.length > 0 && (
-                <div>
-                  <div className="mb-2 flex items-center justify-between">
-                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--text-secondary)]">
-                      <TrendingUp className="h-3.5 w-3.5" />
-                      Revenue ({revenuePeriod})
-                    </span>
-                    <div className="flex gap-1">
-                      {(['Weekly', 'Monthly', 'Yearly'] as RevenuePeriod[]).map(
-                        (p) => (
-                          <button
-                            key={p}
-                            type="button"
-                            onClick={() => onSelectPeriod(p)}
-                            className={`rounded-full px-2 py-0.5 text-[10px] font-medium transition-colors ${
-                              p === revenuePeriod
-                                ? 'bg-[#4B8DF8] text-white'
-                                : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)]'
-                            }`}
-                          >
-                            {p}
-                          </button>
-                        )
-                      )}
-                    </div>
                   </div>
                   <div className="grid grid-cols-2 gap-2">
-                    {matchingRevenueBars.map((bar) => (
-                      <div
-                        key={bar.id}
-                        className="flex items-center justify-between rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2 text-xs"
+                    {departments.map((dept) => (
+                      <button
+                        key={dept.id}
+                        type="button"
+                        onClick={() => {
+                          useDirectoryFilterStore.getState().reset();
+                          useDirectoryFilterStore
+                            .getState()
+                            .setDepartmentId(dept.id);
+                          goTo('/directory');
+                        }}
+                        className="flex flex-col rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2 text-left text-xs transition-colors hover:border-[var(--accent-blue)]/50"
+                      >
+                        <span className="truncate font-medium text-[var(--text-primary)]">
+                          {dept.name}
+                        </span>
+                        <span className="mt-0.5 text-[11px] text-[var(--text-muted)] tabular-nums">
+                          {dept.employeeCount} members
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Quick Navigation */}
+              {matchingRoutes.length > 0 && (
+                <div>
+                  <div className="mb-2 text-xs font-semibold text-[var(--text-secondary)]">
+                    Pages
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    {matchingRoutes.map((route) => (
+                      <button
+                        key={route.to}
+                        type="button"
+                        onClick={() => goTo(route.to)}
+                        className="flex flex-col rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2 text-left text-xs transition-colors hover:border-[var(--accent-blue)]/50"
                       >
                         <span className="font-medium text-[var(--text-primary)]">
-                          {bar.label}
+                          {route.label}
                         </span>
-                        <Badge
-                          variant="secondary"
-                          className="text-[10.5px] font-semibold tabular-nums"
-                        >
-                          {bar.displayValue}
-                        </Badge>
-                      </div>
+                        <span className="truncate text-[11px] text-[var(--text-muted)]">
+                          {route.hint}
+                        </span>
+                      </button>
                     ))}
                   </div>
                 </div>
