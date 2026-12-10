@@ -8,9 +8,11 @@ TeamBoard is an internal team hub monorepo for managing the employee directory, 
 TeamBoard/
 ├── apps/
 │   ├── api/          # Laravel 13 REST API (PHP 8.4+, Sanctum, PostgreSQL, ULIDs)
+│   ├── blob/         # Hono service for Vercel Blob client uploads & deletion
 │   └── web/          # React 19 + Vite + TypeScript + Tailwind CSS v4 Web UI
 ├── docs/             # Architecture & RBAC specifications
 ├── .agents/          # Agent rules and planning artifacts
+├── vercel.json       # Vercel Services production config (web + blob + api)
 ├── AGENTS.md         # Coding agent instructions and repo conventions
 └── README.md
 ```
@@ -63,3 +65,9 @@ All seeded accounts use the password `password`:
 - **API tests**: `cd apps/api && php artisan test`
 - **Web typecheck**: `cd apps/web && bun run lint` (or `npm run lint`)
 - **Web production build**: `cd apps/web && bun run build` (or `npm run build`)
+
+  ## Author & Repository
+
+  - **Author:** Ankain Lesly ([@ankain-lesly](https://github.com/ankain-lesly))
+  - **Repository:** [https://github.com/ankain-lesly/teamboard-g9](https://github.com/ankain-lesly/teamboard-g9)
+  - **Live App:** [https://teamboard.leslychuo.me](https://teamboard.leslychuo.me)

@@ -64,4 +64,9 @@ cd apps/api
 php artisan test
 ```
 
-Feature test suites cover Auth, Employees, Departments & Categories, Announcements, Documents, Dashboard stats, RBAC/ownership policies, and idempotent database seeding.
+Feature test suites cover Auth, Employees, Departments & Categories, Announcements, Documents, Feedback, Dashboard stats, RBAC/ownership policies, Viewer read-only guard, and idempotent database seeding.
+
+## Author & Repository
+
+- **Author:** Ankain Lesly ([@ankain-lesly](https://github.com/ankain-lesly))
+- **Repository:** [https://github.com/ankain-lesly/teamboard-g9](https://github.com/ankain-lesly/teamboard-g9)

@@ -13,11 +13,13 @@ Frontend web application for TeamBoard built with **React 19**, **Vite 8**, **Ty
 
 ```text
 apps/web/
-├── components/       # Reusable UI components
-├── hooks/            # Custom React hooks
-├── lib/              # Utilities, API/service clients, helpers
-├── public/           # Static public assets
-├── src/              # Application entry, routes, pages, styles
+├── public/           # Static public assets & favicons
+├── src/
+│   ├── components/   # Reusable UI components (shadcn / Base UI)
+│   ├── hooks/        # Custom React hooks
+│   ├── lib/          # API clients, mappers, auth & blob utilities
+│   ├── pages/        # Route pages
+│   └── main.tsx      # Application entry
 ├── index.html
 ├── vite.config.ts
 └── package.json
@@ -41,3 +43,8 @@ The dev server runs on `http://localhost:3000`.
 - `bun run preview` / `npm run preview` — Preview production build locally
 - `bun run lint` / `npm run lint` — Type-check with `tsc --noEmit`
 - `bun run clean` / `npm run clean` — Remove build artifacts
+
+## Author & Repository
+
+- **Author:** Ankain Lesly ([@ankain-lesly](https://github.com/ankain-lesly))
+- **Repository:** [https://github.com/ankain-lesly/teamboard-g9](https://github.com/ankain-lesly/teamboard-g9)

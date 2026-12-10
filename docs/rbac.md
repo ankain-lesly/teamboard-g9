@@ -1,3 +1,5 @@
+# TeamBoard RBAC Specification
+
 ```ts
 // lib/permissions.ts
 import { Role } from '@prisma/client';
@@ -23,4 +25,8 @@ export function hasPermission(role: Role, action: string): boolean {
   return (PERMISSIONS[role] as readonly string[]).includes(action);
 }
 ```
-```
+
+## Author & Repository
+
+- **Author:** Ankain Lesly ([@ankain-lesly](https://github.com/ankain-lesly))
+- **Repository:** [https://github.com/ankain-lesly/teamboard-g9](https://github.com/ankain-lesly/teamboard-g9)
