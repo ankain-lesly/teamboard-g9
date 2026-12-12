@@ -72,7 +72,7 @@ All seeded accounts use the password `password`:
 - **Repository:** [https://github.com/ankain-lesly/teamboard-g9](https://github.com/ankain-lesly/teamboard-g9)
 - **Live App:** [https://teamboard.leslychuo.me](https://teamboard.leslychuo.me)
 
-### Participants
+### Participants --
 
 | Name | Matriculation Number |
 | :--- | :--- |
