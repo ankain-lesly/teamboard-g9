@@ -15,6 +15,7 @@ import {
 } from '../components/PulseCalendarCard';
 import { RecentNoticesCard } from '../components/RecentNoticesCard';
 import { TeamAssistantCard } from '../components/TeamAssistantCard';
+import { UpcomingEventsCard } from '../components/UpcomingEventsCard';
 import { WorkspaceActivityCard } from '../components/WorkspaceActivityCard';
 import { useThemeStore } from '../stores/useThemeStore';
 
@@ -83,7 +84,7 @@ export function OverviewPage() {
 
       {/* Bottom Bento Row: TeamBoard Q&A + Headcount Donut + Recent Notices */}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-12 items-stretch">
-        <div className="xl:col-span-4 flex flex-col [&>section]:flex-1">
+        <div className="xl:col-span-3 flex flex-col [&>section]:flex-1">
           <TeamAssistantCard
             digest={digestQuery.data?.data.digest}
             selectedDateKey={selectedDateKey}
@@ -95,7 +96,7 @@ export function OverviewPage() {
           />
         </div>
 
-        <div className="xl:col-span-4 flex flex-col [&>section]:flex-1">
+        <div className="xl:col-span-3 flex flex-col [&>section]:flex-1">
           <HeadcountDonutCard
             mode={donutMode}
             onModeChange={setDonutMode}
@@ -107,7 +108,7 @@ export function OverviewPage() {
           />
         </div>
 
-        <div className="md:col-span-2 xl:col-span-4 flex flex-col [&>section]:flex-1">
+        <div className="md:col-span-2 xl:col-span-3 flex flex-col [&>section]:flex-1">
           <RecentNoticesCard
             notices={noticesQuery.data?.data.recentNotices}
             workspaceScore={noticesQuery.data?.data.workspaceScore}
@@ -115,6 +116,10 @@ export function OverviewPage() {
             isError={noticesQuery.isError}
             onRetry={() => noticesQuery.refetch()}
           />
+        </div>
+
+        <div className="md:col-span-2 xl:col-span-3 flex flex-col [&>section]:flex-1">
+          <UpcomingEventsCard />
         </div>
       </div>
     </div>

@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\V1\DepartmentController;
 use App\Http\Controllers\Api\V1\DocumentCategoryController;
 use App\Http\Controllers\Api\V1\DocumentController;
 use App\Http\Controllers\Api\V1\EmployeeController;
+use App\Http\Controllers\Api\V1\EventController;
 use App\Http\Controllers\Api\V1\FeedbackController;
 use Illuminate\Support\Facades\Route;
 
@@ -65,6 +66,21 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::patch('announcements/{announcement}/pin', [AnnouncementController::class, 'pin'])
             ->name('announcements.pin')
             ->middleware('can:announcement:pin');
+
+        // Events & company calendar
+        Route::apiResource('events', EventController::class)
+            ->only(['index', 'show']);
+        Route::post('events', [EventController::class, 'store'])
+            ->name('events.store')
+            ->middleware('can:announcement:create');
+        Route::match(['put', 'patch'], 'events/{event}', [EventController::class, 'update'])
+            ->name('events.update')
+            ->middleware('can:update,event');
+        Route::delete('events/{event}', [EventController::class, 'destroy'])
+            ->name('events.destroy')
+            ->middleware('can:delete,event');
+        Route::post('events/{event}/rsvp', [EventController::class, 'rsvp'])
+            ->name('events.rsvp');
 
         // Documents
         Route::apiResource('documents', DocumentController::class)

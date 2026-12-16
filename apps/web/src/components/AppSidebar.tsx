@@ -2,6 +2,7 @@ import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import {
   Building2,
+  CalendarDays,
   ChevronsUpDown,
   FileText,
   Megaphone,
@@ -157,6 +158,15 @@ export function AppSidebar() {
       badge: totalDocuments !== undefined ? String(totalDocuments) : '—',
       badgeClass:
         'bg-[#F97316]/15 text-[#C2410C] dark:bg-[#F97316]/20 dark:text-[#FDBA74] border-transparent',
+    },
+    {
+      id: 'events',
+      to: '/events',
+      label: 'Events',
+      isActive: pathname.startsWith('/events'),
+      icon: <CalendarDays className="h-4 w-4" strokeWidth={1.75} />,
+      badge: undefined,
+      badgeClass: '',
     },
     {
       id: 'departments',
