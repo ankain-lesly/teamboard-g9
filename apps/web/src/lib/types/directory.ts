@@ -4,6 +4,16 @@ export interface Department {
   id: string;
   name: string;
   description: string | null;
+  headId?: string | null;
+  head?: DepartmentHead | null;
+}
+
+export interface DepartmentHead {
+  id: string;
+  fullName: string;
+  email: string;
+  jobTitle: string | null;
+  avatarUrl: string | null;
 }
 
 export interface EmployeeProfile {
@@ -62,4 +72,11 @@ export interface UpdateEmployeePayload {
 export interface CreateDepartmentPayload {
   name: string;
   description?: string | null;
+  headId?: string | null;
+}
+
+export interface UpdateDepartmentPayload {
+  name?: string;
+  description?: string | null;
+  headId?: string | null;
 }

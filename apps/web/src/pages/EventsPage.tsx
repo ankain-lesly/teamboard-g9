@@ -35,8 +35,8 @@ import {
   useToggleEventRsvpMutation,
 } from '@/lib/api/events.api';
 import { useDepartmentsQuery } from '@/lib/api/departments.api';
-import { CompanyEvent, EventFilter, Role } from '@/lib/types';
-import { usePermissions, useSessionStore } from '../stores/useSessionStore';
+import { CompanyEvent, EventFilter } from '@/lib/types';
+import { usePermissions } from '../stores/useSessionStore';
 import { useUiStore } from '../stores/useUiStore';
 
 function formatEventDate(iso: string) {
@@ -63,8 +63,7 @@ function formatEventTime(event: CompanyEvent) {
 }
 
 export function EventsPage() {
-  const { isViewer } = usePermissions();
-  const currentUser = useSessionStore((state) => state.currentUser);
+  const { isViewer, canCreateEvents } = usePermissions();
   const showToast = useUiStore((state) => state.showToast);
   const [filter, setFilter] = useState<EventFilter>('upcoming');
   const [departmentId, setDepartmentId] = useState('all');
@@ -176,8 +175,6 @@ export function EventsPage() {
     });
   }
 
-  const canCreate = !isViewer;
-
   return (
     <div
       aria-label="Events and Company Calendar"
@@ -192,7 +189,7 @@ export function EventsPage() {
             Company meetings, milestones, and team gatherings.
           </p>
         </div>
-        {canCreate && (
+        {canCreateEvents && (
           <Button
             type="button"
             onClick={() => {
@@ -329,9 +326,7 @@ export function EventsPage() {
         <div className="grid gap-3 md:grid-cols-2">
           {events.map((event) => {
             const date = formatEventDate(event.startsAt);
-            const canDelete =
-              currentUser.role === Role.ADMIN ||
-              event.createdById === currentUser.id;
+            const canDelete = event.canManage;
 
             return (
               <article

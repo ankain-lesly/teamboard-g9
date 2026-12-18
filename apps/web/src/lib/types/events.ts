@@ -26,6 +26,7 @@ export interface CompanyEvent {
   createdById: string;
   attendeesCount: number;
   isGoing: boolean;
+  canManage: boolean;
 }
 
 export interface EventQueryParams {

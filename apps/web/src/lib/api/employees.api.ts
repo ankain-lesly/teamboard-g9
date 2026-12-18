@@ -27,7 +27,7 @@ export const EMPLOYEES_QUERY_KEY = ['employees'] as const;
 const DEFAULT_PAGE_SIZE = 6;
 
 export function useInfiniteEmployeesQuery(
-  params: Omit<EmployeeQueryParams, 'page' | 'perPage'>
+  params: Omit<EmployeeQueryParams, 'page'>
 ) {
   const isAuthenticated = useSessionStore((s) => s.isAuthenticated);
 
@@ -43,7 +43,7 @@ export function useInfiniteEmployeesQuery(
       >('/employees', {
         query: {
           page: pageParam,
-          per_page: DEFAULT_PAGE_SIZE,
+          per_page: params.perPage ?? DEFAULT_PAGE_SIZE,
           search: params.search?.trim() || undefined,
           department_id:
             params.departmentId && params.departmentId !== 'all'

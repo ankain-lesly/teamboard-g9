@@ -45,10 +45,12 @@ class DashboardApiTest extends TestCase
         $this->seed(DatabaseSeeder::class);
 
         $this->assertDatabaseHas('users', ['email' => 'admin@teamboard.test', 'role' => 'admin']);
-        $this->assertDatabaseCount('departments', 4);
+        $this->assertDatabaseCount('users', 24);
+        $this->assertDatabaseCount('departments', 8);
         $this->assertDatabaseCount('document_categories', 4);
-        $this->assertDatabaseCount('employee_profiles', 3);
+        $this->assertDatabaseCount('employee_profiles', 24);
         $this->assertDatabaseCount('announcements', 2);
         $this->assertDatabaseCount('documents', 2);
+        $this->assertDatabaseMissing('departments', ['head_id' => null]);
     }
 }

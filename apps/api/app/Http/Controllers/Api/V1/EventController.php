@@ -27,7 +27,9 @@ class EventController extends Controller
         $departmentId = $validated['department_id'] ?? '';
         $search = trim($validated['search'] ?? '');
         $perPage = min(max((int) ($validated['per_page'] ?? 20), 1), 100);
-        $query = $this->eventQuery($request->user());
+        $user = $request->user();
+        $user->loadMissing('headedDepartments');
+        $query = $this->eventQuery($user);
 
         if ($filter === 'upcoming') {
             $query->where('starts_at', '>=', now());
@@ -64,7 +66,7 @@ class EventController extends Controller
 
     public function store(EventStoreRequest $request): JsonResponse
     {
-        $this->authorize('announcement:create');
+        $this->authorize('create', Event::class);
 
         $event = Event::create([
             ...$request->validated(),
@@ -132,6 +134,7 @@ class EventController extends Controller
 
     private function loadEventResponseData(Event $event, User $user): void
     {
+        $user->loadMissing('headedDepartments');
         $event->load(['department', 'creator.profile']);
         $event->loadCount([
             'attendees as attendees_count' => fn ($query) => $query->where('event_rsvps.status', 'going'),

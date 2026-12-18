@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources\Api\V1;
 
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -10,6 +11,9 @@ class UserResource extends JsonResource
 {
     public function toArray(Request $request): array
     {
+        /** @var User $user */
+        $user = $this->resource;
+
         return [
             'id' => $this->id,
             'username' => $this->username,
@@ -19,6 +23,14 @@ class UserResource extends JsonResource
             'created_at' => $this->created_at,
             'updated_at' => $this->updated_at,
             'profile' => new EmployeeResource($this->whenLoaded('profile')),
+            'can_create_events' => $this->when(
+                $request->is('api/v1/auth/*'),
+                fn (): bool => $user->canCreateEvents(),
+            ),
+            'is_department_head' => $this->when(
+                $request->is('api/v1/auth/*'),
+                fn (): bool => $user->isDepartmentHead(),
+            ),
         ];
     }
 }

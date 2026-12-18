@@ -20,6 +20,10 @@ class TeamBoardSeeder extends Seeder
             ['name' => 'Human Resources', 'description' => 'People operations, recruiting, and culture.'],
             ['name' => 'Design', 'description' => 'Product design, brand, and user research.'],
             ['name' => 'Operations', 'description' => 'Finance, legal, and workplace operations.'],
+            ['name' => 'Sales', 'description' => 'Customer acquisition, accounts, and partnerships.'],
+            ['name' => 'Marketing', 'description' => 'Brand, communications, campaigns, and market research.'],
+            ['name' => 'Finance', 'description' => 'Accounting, budgeting, forecasting, and reporting.'],
+            ['name' => 'Customer Support', 'description' => 'Customer care, help desk, and service quality.'],
         ])->mapWithKeys(fn (array $data) => [
             $data['name'] => Department::query()->firstOrCreate(
                 ['name' => $data['name']],
@@ -93,7 +97,7 @@ class TeamBoardSeeder extends Seeder
             ],
         );
 
-        User::query()->updateOrCreate(
+        $viewer = User::query()->updateOrCreate(
             ['email' => 'viewer@teamboard.test'],
             [
                 'username' => 'viewer',
@@ -102,6 +106,82 @@ class TeamBoardSeeder extends Seeder
                 'is_active' => true,
             ],
         );
+
+        EmployeeProfile::query()->updateOrCreate(
+            ['user_id' => $viewer->id],
+            [
+                'first_name' => 'Taylor',
+                'last_name' => 'View',
+                'job_title' => 'Read-only Team Member',
+                'phone' => '+1-555-0103',
+                'department_id' => $departments['Customer Support']->id,
+            ],
+        );
+
+        $additionalEmployees = [
+            ['Ava', 'Stone', 'Marketing Specialist', 'Marketing'],
+            ['Liam', 'Brown', 'Sales Manager', 'Sales'],
+            ['Mia', 'Green', 'People Partner', 'Human Resources'],
+            ['Noah', 'Gray', 'Financial Analyst', 'Finance'],
+            ['Ella', 'White', 'Support Lead', 'Customer Support'],
+            ['Ethan', 'Hall', 'Software Engineer', 'Engineering'],
+            ['Grace', 'Young', 'UX Designer', 'Design'],
+            ['Leo', 'King', 'Account Executive', 'Sales'],
+            ['Chloe', 'Scott', 'Content Specialist', 'Marketing'],
+            ['Jack', 'Green', 'Recruiter', 'Human Resources'],
+            ['Sophia', 'Hill', 'Product Engineer', 'Engineering'],
+            ['Henry', 'Baker', 'Data Analyst', 'Finance'],
+            ['Zoe', 'Adams', 'Support Specialist', 'Customer Support'],
+            ['Lucas', 'Clark', 'Graphic Designer', 'Design'],
+            ['Nora', 'Lewis', 'Operations Coordinator', 'Operations'],
+            ['Oscar', 'Walker', 'Backend Engineer', 'Engineering'],
+            ['Ruby', 'Allen', 'HR Coordinator', 'Human Resources'],
+            ['Daniel', 'Young', 'Growth Marketer', 'Marketing'],
+            ['Isla', 'Martin', 'Account Manager', 'Sales'],
+            ['Mateo', 'Wright', 'QA Engineer', 'Engineering'],
+        ];
+
+        foreach ($additionalEmployees as $index => [$firstName, $lastName, $jobTitle, $departmentName]) {
+            $emailName = strtolower($firstName.'.'.$lastName);
+            $employee = User::query()->updateOrCreate(
+                ['email' => $emailName.'@teamboard.test'],
+                [
+                    'username' => strtolower($firstName).'.'.strtolower($lastName),
+                    'password' => 'password',
+                    'role' => UserRole::EMPLOYEE,
+                    'is_active' => true,
+                ],
+            );
+
+            EmployeeProfile::query()->updateOrCreate(
+                ['user_id' => $employee->id],
+                [
+                    'first_name' => $firstName,
+                    'last_name' => $lastName,
+                    'job_title' => $jobTitle,
+                    'phone' => '+1-555-'.str_pad((string) (110 + $index), 4, '0', STR_PAD_LEFT),
+                    'department_id' => $departments[$departmentName]->id,
+                ],
+            );
+        }
+
+        $headAssignments = [
+            'Engineering' => 'employee@teamboard.test',
+            'Human Resources' => 'mia.green@teamboard.test',
+            'Design' => 'designer@teamboard.test',
+            'Operations' => 'nora.lewis@teamboard.test',
+            'Sales' => 'liam.brown@teamboard.test',
+            'Marketing' => 'ava.stone@teamboard.test',
+            'Finance' => 'noah.gray@teamboard.test',
+            'Customer Support' => 'ella.white@teamboard.test',
+        ];
+
+        foreach ($headAssignments as $departmentName => $headEmail) {
+            $head = User::query()->where('email', $headEmail)->first();
+            if ($head) {
+                $departments[$departmentName]->update(['head_id' => $head->id]);
+            }
+        }
 
         $author = $admin ?? $employee;
 

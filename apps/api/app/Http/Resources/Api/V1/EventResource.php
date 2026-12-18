@@ -35,6 +35,7 @@ class EventResource extends JsonResource
             ] : null,
             'attendees_count' => (int) ($this->attendees_count ?? 0),
             'is_going' => $this->isGoingFor($request->user()),
+            'can_manage' => $request->user()?->can('update', $this->resource) ?? false,
             'created_by_id' => $this->created_by_id,
             'created_at' => $this->created_at?->toISOString(),
             'updated_at' => $this->updated_at?->toISOString(),

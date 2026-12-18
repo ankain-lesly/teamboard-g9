@@ -85,4 +85,66 @@ class DepartmentAndCategoryApiTest extends TestCase
                 ->assertForbidden();
         }
     }
+
+    public function test_admin_can_assign_and_update_department_heads(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $employee = User::factory()->create();
+        $replacementHead = User::factory()->create();
+        $viewer = User::factory()->viewer()->create();
+        $department = Department::factory()->create(['name' => 'Engineering']);
+
+        EmployeeProfile::factory()->create([
+            'user_id' => $employee->id,
+            'first_name' => 'Casey',
+            'last_name' => 'Head',
+            'job_title' => 'Engineering Manager',
+            'avatar_url' => 'https://example.test/casey.png',
+            'department_id' => $department->id,
+        ]);
+        EmployeeProfile::factory()->create([
+            'user_id' => $replacementHead->id,
+            'first_name' => 'Jordan',
+            'last_name' => 'Leader',
+            'job_title' => 'Senior Engineer',
+            'department_id' => $department->id,
+        ]);
+
+        $this->postJson('/api/v1/departments', [
+            'name' => 'Product',
+            'description' => 'Product development.',
+            'head_id' => $employee->id,
+        ], $this->authHeaders($admin))
+            ->assertCreated()
+            ->assertJsonPath('data.head.id', $employee->id)
+            ->assertJsonPath('data.head.full_name', 'Casey Head')
+            ->assertJsonPath('data.head.email', $employee->email)
+            ->assertJsonPath('data.head.job_title', 'Engineering Manager')
+            ->assertJsonPath('data.head.avatar_url', 'https://example.test/casey.png');
+
+        $this->patchJson("/api/v1/departments/{$department->id}", [
+            'head_id' => $replacementHead->id,
+        ], $this->authHeaders($admin))
+            ->assertOk()
+            ->assertJsonPath('data.head.id', $replacementHead->id)
+            ->assertJsonPath('data.head.full_name', 'Jordan Leader');
+
+        $this->patchJson("/api/v1/departments/{$department->id}", [
+            'head_id' => null,
+        ], $this->authHeaders($admin))
+            ->assertOk()
+            ->assertJsonPath('data.head', null)
+            ->assertJsonPath('data.head_id', null);
+
+        $this->patchJson("/api/v1/departments/{$department->id}", [
+            'head_id' => $replacementHead->id,
+        ], $this->authHeaders($employee))
+            ->assertForbidden();
+
+        $this->postJson('/api/v1/departments', [
+            'name' => 'Viewer Led',
+            'head_id' => $viewer->id,
+        ], $this->authHeaders($admin))
+            ->assertUnprocessable();
+    }
 }

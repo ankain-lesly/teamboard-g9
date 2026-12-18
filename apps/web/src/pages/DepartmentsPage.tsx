@@ -3,7 +3,10 @@ import { useNavigate } from 'react-router-dom';
 import {
   ArrowRight,
   Building2,
+  Crown,
   Megaphone,
+  Network,
+  Pencil,
   Plus,
   Users,
 } from 'lucide-react';
@@ -17,12 +20,21 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
   useCreateDepartmentMutation,
   useDepartmentsQuery,
+  useUpdateDepartmentMutation,
 } from '@/lib/api/departments.api';
 import { useInfiniteEmployeesQuery } from '@/lib/api/employees.api';
+import { DepartmentWithCount, Role } from '@/lib/types';
 import {
   useAnnouncementsFilterStore,
   useDirectoryFilterStore,
@@ -36,18 +48,33 @@ export function DepartmentsPage() {
   const showToast = useUiStore((s) => s.showToast);
 
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [editingDepartment, setEditingDepartment] =
+    useState<DepartmentWithCount | null>(null);
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
+  const [headId, setHeadId] = useState('unassigned');
   const [formError, setFormError] = useState<string | null>(null);
 
   const { data: departmentsData, isLoading } = useDepartmentsQuery();
-  const { data: employeesData } = useInfiniteEmployeesQuery({});
+  const {
+    data: employeesData,
+    fetchNextPage: fetchMoreEmployees,
+    hasNextPage: hasMoreEmployees,
+    isFetchingNextPage: isLoadingMoreEmployees,
+  } = useInfiniteEmployeesQuery({ isActive: true, perPage: 100 });
   const createDepartment = useCreateDepartmentMutation();
+  const updateDepartment = useUpdateDepartmentMutation();
 
   const departments = departmentsData?.data ?? [];
   const loadedEmployees = useMemo(
-    () => employeesData?.pages.flatMap((p) => p.data) ?? [],
+    () =>
+      (employeesData?.pages.flatMap((p) => p.data) ?? []).filter(
+        (employee) => employee.user.role === Role.EMPLOYEE
+      ),
     [employeesData]
+  );
+  const selectedHead = loadedEmployees.find(
+    (employee) => employee.userId === headId
   );
 
   const totalMembers = departments.reduce(
@@ -56,38 +83,53 @@ export function DepartmentsPage() {
   );
 
   function handleOpenCreate() {
+    setEditingDepartment(null);
     setName('');
     setDescription('');
+    setHeadId('unassigned');
     setFormError(null);
     setDialogOpen(true);
   }
 
-  function handleCreateDepartment(e: React.FormEvent) {
+  function handleOpenEdit(department: DepartmentWithCount) {
+    setEditingDepartment(department);
+    setName(department.name);
+    setDescription(department.description ?? '');
+    setHeadId(department.headId ?? 'unassigned');
+    setFormError(null);
+    setDialogOpen(true);
+  }
+
+  function handleSaveDepartment(e: React.FormEvent) {
     e.preventDefault();
     if (!name.trim()) {
       setFormError('Department name is required.');
       return;
     }
 
-    createDepartment.mutate(
-      {
-        name: name.trim(),
-        description: description.trim() || null,
-      },
-      {
-        onSuccess: () => {
-          setDialogOpen(false);
-          showToast(`Created department "${name.trim()}"`);
-        },
-        onError: (err) => {
-          setFormError(
-            err instanceof Error
-              ? err.message
-              : 'Unable to create department.'
-          );
-        },
-      }
-    );
+    const payload = {
+      name: name.trim(),
+      description: description.trim() || null,
+      headId: headId === 'unassigned' ? null : headId,
+    };
+    const onSuccess = () => {
+      setDialogOpen(false);
+      showToast(
+        `${editingDepartment ? 'Updated' : 'Created'} department "${name.trim()}"`
+      );
+    };
+    const onError = (err: Error) => {
+      setFormError(err.message || 'Unable to save department.');
+    };
+
+    if (editingDepartment) {
+      updateDepartment.mutate(
+        { id: editingDepartment.id, payload },
+        { onSuccess, onError }
+      );
+    } else {
+      createDepartment.mutate(payload, { onSuccess, onError });
+    }
   }
 
   function handleJumpToDirectory(departmentId: string) {
@@ -118,16 +160,27 @@ export function DepartmentsPage() {
           </p>
         </div>
 
-        {canManageDepartments && (
+        <div className="flex flex-wrap items-center gap-2">
           <Button
             type="button"
-            onClick={handleOpenCreate}
-            className="h-9 self-start rounded-full bg-[var(--accent-blue)] px-4 text-xs font-semibold text-white hover:bg-[var(--accent-blue-strong)] sm:self-auto"
+            variant="outline"
+            onClick={() => navigate('/org-chart')}
+            className="h-9 rounded-full border-[var(--border-card)] bg-[var(--bg-card)] px-3 text-xs"
           >
-            <Plus className="mr-1.5 h-3.5 w-3.5" />
-            New Department
+            <Network className="mr-1.5 h-3.5 w-3.5" />
+            Org Chart
           </Button>
-        )}
+          {canManageDepartments && (
+            <Button
+              type="button"
+              onClick={handleOpenCreate}
+              className="h-9 rounded-full bg-[var(--accent-blue)] px-4 text-xs font-semibold text-white hover:bg-[var(--accent-blue-strong)]"
+            >
+              <Plus className="mr-1.5 h-3.5 w-3.5" />
+              New Department
+            </Button>
+          )}
+        </div>
       </div>
 
       {/* Department Grid */}
@@ -166,6 +219,18 @@ export function DepartmentsPage() {
                         {dept.name}
                       </h2>
                     </div>
+                    {canManageDepartments && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label={`Edit ${dept.name}`}
+                        onClick={() => handleOpenEdit(dept)}
+                        className="shrink-0 rounded-full text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </Button>
+                    )}
                   </div>
 
                   <p className="mt-3 line-clamp-2 text-xs leading-relaxed text-[var(--text-secondary)]">
@@ -179,6 +244,40 @@ export function DepartmentsPage() {
                     {dept.announcementCount}{' '}
                     {dept.announcementCount === 1 ? 'notice' : 'notices'}
                   </p>
+
+                  <div className="mt-3 flex items-center gap-2 rounded-xl bg-[var(--bg-elevated)] px-2.5 py-2">
+                    <Crown className="h-3.5 w-3.5 shrink-0 text-amber-500" />
+                    {dept.head ? (
+                      <>
+                        <Avatar className="h-7 w-7 shrink-0">
+                          <AvatarImage
+                            src={dept.head.avatarUrl ?? undefined}
+                            alt={dept.head.fullName}
+                          />
+                          <AvatarFallback className="bg-[var(--accent-blue)] text-[9px] font-semibold text-white">
+                            {dept.head.fullName
+                              .split(' ')
+                              .map((part) => part[0] ?? '')
+                              .join('')
+                              .slice(0, 2)
+                              .toUpperCase()}
+                          </AvatarFallback>
+                        </Avatar>
+                        <div className="min-w-0">
+                          <p className="truncate text-[11px] font-semibold text-[var(--text-primary)]">
+                            {dept.head.fullName}
+                          </p>
+                          <p className="truncate text-[10px] text-[var(--text-muted)]">
+                            Department Head · {dept.head.jobTitle ?? 'Team Lead'}
+                          </p>
+                        </div>
+                      </>
+                    ) : (
+                      <p className="text-[11px] text-[var(--text-muted)]">
+                        Department Head · Unassigned
+                      </p>
+                    )}
+                  </div>
                 </div>
 
                 <div className="flex items-center justify-between gap-3 border-t border-[var(--border-subtle)] pt-3.5">
@@ -240,20 +339,20 @@ export function DepartmentsPage() {
         </div>
       )}
 
-      {/* New Department Dialog */}
+      {/* Create/Edit Department Dialog */}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent className="rounded-2xl border border-[var(--border-card)] bg-[var(--bg-card)] p-5 text-[var(--text-primary)] sm:max-w-md">
           <DialogHeader>
             <DialogTitle className="font-display text-base font-semibold">
-              Create Department
+              {editingDepartment ? 'Edit Department' : 'Create Department'}
             </DialogTitle>
             <DialogDescription className="text-xs text-[var(--text-secondary)]">
               Add a new organizational team for employee directory and targeted
-              announcements.
+              announcements. Only admins can assign or remove a department head.
             </DialogDescription>
           </DialogHeader>
 
-          <form onSubmit={handleCreateDepartment} className="space-y-3.5 pt-1">
+          <form onSubmit={handleSaveDepartment} className="space-y-3.5 pt-1">
             {formError && (
               <p className="rounded-xl bg-destructive/10 px-3 py-2 text-xs font-medium text-destructive">
                 {formError}
@@ -285,6 +384,52 @@ export function DepartmentsPage() {
               />
             </div>
 
+            <div className="space-y-1">
+              <label className="text-[11px] font-medium text-[var(--text-secondary)]">
+                Department Head
+              </label>
+              <Select
+                value={headId}
+                onValueChange={(value) => value && setHeadId(value)}
+              >
+                <SelectTrigger className="h-9 w-full rounded-xl border-[var(--border-card)] bg-[var(--bg-elevated)] px-3 text-xs">
+                  <SelectValue>
+                    {headId === 'unassigned'
+                      ? 'Unassigned'
+                      : selectedHead
+                        ? `${selectedHead.firstName} ${selectedHead.lastName}`
+                        : 'Select an active employee'}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent className="rounded-xl border border-[var(--border-card)] bg-[var(--bg-card)] text-xs">
+                  <SelectItem value="unassigned">Unassigned</SelectItem>
+                  {loadedEmployees.map((employee) => (
+                    <SelectItem key={employee.userId} value={employee.userId}>
+                      {employee.firstName} {employee.lastName} · {employee.user.email}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              {loadedEmployees.length === 0 && (
+                <p className="text-[10px] text-[var(--text-muted)]">
+                  No active employees are available to assign.
+                </p>
+              )}
+              {hasMoreEmployees && (
+                <Button
+                  type="button"
+                  variant="link"
+                  disabled={isLoadingMoreEmployees}
+                  onClick={() => fetchMoreEmployees()}
+                  className="h-auto p-0 text-[10px]"
+                >
+                  {isLoadingMoreEmployees
+                    ? 'Loading employees...'
+                    : 'Load more eligible employees'}
+                </Button>
+              )}
+            </div>
+
             <div className="flex justify-end gap-2 pt-1">
               <Button
                 type="button"
@@ -296,10 +441,14 @@ export function DepartmentsPage() {
               </Button>
               <Button
                 type="submit"
-                disabled={createDepartment.isPending}
+                disabled={createDepartment.isPending || updateDepartment.isPending}
                 className="rounded-full bg-[var(--accent-blue)] text-xs font-semibold text-white hover:bg-[var(--accent-blue-strong)]"
               >
-                {createDepartment.isPending ? 'Creating...' : 'Create Team'}
+                {createDepartment.isPending || updateDepartment.isPending
+                  ? 'Saving...'
+                  : editingDepartment
+                    ? 'Save Changes'
+                    : 'Create Team'}
               </Button>
             </div>
           </form>

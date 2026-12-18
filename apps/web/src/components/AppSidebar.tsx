@@ -7,6 +7,7 @@ import {
   FileText,
   Megaphone,
   MessageSquarePlus,
+  Network,
   Settings,
   Users,
 } from 'lucide-react';
@@ -165,6 +166,15 @@ export function AppSidebar() {
       label: 'Events',
       isActive: pathname.startsWith('/events'),
       icon: <CalendarDays className="h-4 w-4" strokeWidth={1.75} />,
+      badge: undefined,
+      badgeClass: '',
+    },
+    {
+      id: 'org-chart',
+      to: '/org-chart',
+      label: 'Org Chart',
+      isActive: pathname.startsWith('/org-chart'),
+      icon: <Network className="h-4 w-4" strokeWidth={1.75} />,
       badge: undefined,
       badgeClass: '',
     },

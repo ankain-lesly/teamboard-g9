@@ -3,6 +3,7 @@ import {
   AnnouncementWithRelations,
   AuthUser,
   Department,
+  DepartmentHead,
   DepartmentWithCount,
   CompanyEvent,
   DocumentCategory,
@@ -37,6 +38,14 @@ export interface ApiDepartment {
   employees_count?: number;
   announcement_count?: number;
   announcements_count?: number;
+  head_id?: string | null;
+  head?: {
+    id: string;
+    full_name: string;
+    email: string;
+    job_title?: string | null;
+    avatar_url?: string | null;
+  } | null;
   created_at?: string;
   updated_at?: string;
 }
@@ -47,6 +56,8 @@ export interface ApiUser {
   email: string;
   role: string;
   is_active?: boolean;
+  can_create_events?: boolean;
+  is_department_head?: boolean;
   created_at?: string;
   updated_at?: string;
   profile?: ApiEmployeeProfile | null;
@@ -111,6 +122,7 @@ export interface ApiEvent {
   created_by_id: string;
   attendees_count?: number;
   is_going?: boolean;
+  can_manage?: boolean;
   created_at?: string;
   updated_at?: string;
 }
@@ -166,10 +178,22 @@ export function mapPaginationMeta(meta?: LaravelPaginationMeta): PaginationMeta 
 }
 
 export function mapDepartment(raw: ApiDepartment): Department {
+  const head: DepartmentHead | null = raw.head
+    ? {
+        id: raw.head.id,
+        fullName: raw.head.full_name,
+        email: raw.head.email,
+        jobTitle: raw.head.job_title ?? null,
+        avatarUrl: raw.head.avatar_url ?? null,
+      }
+    : null;
+
   return {
     id: raw.id,
     name: raw.name,
     description: raw.description ?? null,
+    headId: raw.head_id ?? head?.id ?? null,
+    head,
   };
 }
 
@@ -231,6 +255,9 @@ export function mapAuthUser(raw: ApiUser): AuthUser {
   const publicUser = mapPublicUser(raw);
   return {
     ...publicUser,
+    canCreateEvents:
+      raw.can_create_events ?? publicUser.role === Role.ADMIN,
+    isDepartmentHead: raw.is_department_head ?? false,
     profile: raw.profile ? mapEmployee(raw.profile, raw) : null,
   };
 }
@@ -309,6 +336,7 @@ export function mapEvent(raw: ApiEvent): CompanyEvent {
     createdById: raw.created_by_id,
     attendeesCount: raw.attendees_count ?? 0,
     isGoing: raw.is_going ?? false,
+    canManage: raw.can_manage ?? false,
   };
 }
 

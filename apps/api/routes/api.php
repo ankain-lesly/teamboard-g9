@@ -50,6 +50,9 @@ Route::middleware('auth:sanctum')->group(function () {
             ->only(['index']);
         Route::post('departments', [DepartmentController::class, 'store'])
             ->middleware('can:employee:manage');
+        Route::patch('departments/{department}', [DepartmentController::class, 'update'])
+            ->name('departments.update')
+            ->middleware('can:employee:manage');
 
         // Announcements
         Route::apiResource('announcements', AnnouncementController::class)
@@ -71,8 +74,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::apiResource('events', EventController::class)
             ->only(['index', 'show']);
         Route::post('events', [EventController::class, 'store'])
-            ->name('events.store')
-            ->middleware('can:announcement:create');
+            ->name('events.store');
         Route::match(['put', 'patch'], 'events/{event}', [EventController::class, 'update'])
             ->name('events.update')
             ->middleware('can:update,event');
