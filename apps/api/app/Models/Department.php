@@ -6,6 +6,7 @@ use Database\Factories\DepartmentFactory;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Department extends Model
@@ -16,7 +17,13 @@ class Department extends Model
     protected $fillable = [
         'name',
         'description',
+        'head_id',
     ];
+
+    public function head(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'head_id');
+    }
 
     public function employees(): HasMany
     {

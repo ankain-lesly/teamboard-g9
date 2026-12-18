@@ -62,8 +62,39 @@ class User extends Authenticatable
         return $this->hasMany(Document::class, 'uploaded_by_id');
     }
 
+    public function headedDepartments(): HasMany
+    {
+        return $this->hasMany(Department::class, 'head_id');
+    }
+
     public function hasAdminAccess(): bool
     {
         return $this->role === UserRole::ADMIN;
+    }
+
+    public function isDepartmentHead(): bool
+    {
+        if ($this->relationLoaded('headedDepartments')) {
+            return $this->headedDepartments->isNotEmpty();
+        }
+
+        return $this->headedDepartments()->exists();
+    }
+
+    public function canCreateEvents(): bool
+    {
+        return $this->hasAdminAccess()
+            || ($this->role === UserRole::EMPLOYEE && $this->isDepartmentHead());
+    }
+
+    public function canManageDepartmentHeads(): bool
+    {
+        if ($this->hasAdminAccess()) {
+            return true;
+        }
+
+        return $this->headedDepartments()
+            ->where('name', 'Human Resources')
+            ->exists();
     }
 }

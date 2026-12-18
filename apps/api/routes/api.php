@@ -1,12 +1,14 @@
 <?php
 
 use App\Http\Controllers\Api\V1\AnnouncementController;
+use App\Http\Controllers\Api\V1\ActivityLogController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\DashboardController;
 use App\Http\Controllers\Api\V1\DepartmentController;
 use App\Http\Controllers\Api\V1\DocumentCategoryController;
 use App\Http\Controllers\Api\V1\DocumentController;
 use App\Http\Controllers\Api\V1\EmployeeController;
+use App\Http\Controllers\Api\V1\EventController;
 use App\Http\Controllers\Api\V1\FeedbackController;
 use Illuminate\Support\Facades\Route;
 
@@ -28,6 +30,7 @@ Route::prefix('auth')->group(function () {
 
 // Protected routes (require authentication)
 Route::middleware('auth:sanctum')->group(function () {
+    Route::get('/activity-logs', [ActivityLogController::class, 'index']);
     // Feedback (Viewers are allowed to view and submit feedback)
     Route::get('feedback', [FeedbackController::class, 'index']);
     Route::post('feedback', [FeedbackController::class, 'store']);
@@ -48,7 +51,10 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::apiResource('departments', DepartmentController::class)
             ->only(['index']);
         Route::post('departments', [DepartmentController::class, 'store'])
-            ->middleware('can:employee:manage');
+            ->middleware('can:department:manage');
+        Route::patch('departments/{department}', [DepartmentController::class, 'update'])
+            ->name('departments.update')
+            ->middleware('can:department:manage');
 
         // Announcements
         Route::apiResource('announcements', AnnouncementController::class)
@@ -65,6 +71,20 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::patch('announcements/{announcement}/pin', [AnnouncementController::class, 'pin'])
             ->name('announcements.pin')
             ->middleware('can:announcement:pin');
+
+        // Events & company calendar
+        Route::apiResource('events', EventController::class)
+            ->only(['index', 'show']);
+        Route::post('events', [EventController::class, 'store'])
+            ->name('events.store');
+        Route::match(['put', 'patch'], 'events/{event}', [EventController::class, 'update'])
+            ->name('events.update')
+            ->middleware('can:update,event');
+        Route::delete('events/{event}', [EventController::class, 'destroy'])
+            ->name('events.destroy')
+            ->middleware('can:delete,event');
+        Route::post('events/{event}/rsvp', [EventController::class, 'rsvp'])
+            ->name('events.rsvp');
 
         // Documents
         Route::apiResource('documents', DocumentController::class)

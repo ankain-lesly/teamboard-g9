@@ -20,6 +20,8 @@ export type PublicUser = Omit<User, 'passwordHash'>;
 
 export interface AuthUser extends PublicUser {
   profile: EmployeeWithRelations | null;
+  canCreateEvents: boolean;
+  isDepartmentHead: boolean;
 }
 
 export interface RegisterPayload {

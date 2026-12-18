@@ -13,6 +13,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use App\Services\ActivityLogger;
 
 class EmployeeController extends Controller
 {
@@ -25,7 +26,7 @@ class EmployeeController extends Controller
         $departmentId = trim((string) $request->query('department_id', ''));
         $role = trim((string) $request->query('role', ''));
 
-        $query = EmployeeProfile::query()->with(['user', 'department']);
+        $query = EmployeeProfile::query()->with(['user', 'department.head.profile']);
 
         if ($departmentId !== '' && $departmentId !== 'all') {
             $query->where('department_id', $departmentId);
@@ -68,6 +69,17 @@ class EmployeeController extends Controller
         $this->authorize('employee:manage');
 
         $validated = $request->validated();
+        $actor = $request->user();
+
+        if (! $actor->hasAdminAccess()) {
+            $headedDepartmentIds = $actor->headedDepartments()->pluck('departments.id');
+            if (! $headedDepartmentIds->contains($validated['department_id'])) {
+                abort(403, 'Department heads can only manage employees in their own department.');
+            }
+            if (($validated['role'] ?? UserRole::EMPLOYEE->value) === UserRole::ADMIN->value) {
+                abort(403, 'Department heads cannot assign administrator access.');
+            }
+        }
 
         $employee = DB::transaction(function () use ($validated): EmployeeProfile {
             $userId = $validated['user_id'] ?? null;
@@ -100,7 +112,17 @@ class EmployeeController extends Controller
             ]);
         });
 
-        $employee->load(['user', 'department']);
+        $employee->load(['user', 'department.head.profile']);
+
+        ActivityLogger::log(
+            $request->user(),
+            $employee->department_id,
+            'employee.created',
+            ($request->user()->profile?->first_name ?? $request->user()->email).' added '.$employee->first_name.' '.$employee->last_name.' to '.$employee->department->name,
+            EmployeeProfile::class,
+            $employee->id,
+            ['role' => $employee->user?->role?->value],
+        );
 
         return (new EmployeeResource($employee))
             ->response()
@@ -111,7 +133,7 @@ class EmployeeController extends Controller
     {
         $this->authorize('employee:view');
 
-        $employee->load(['user', 'department']);
+        $employee->load(['user', 'department.head.profile']);
 
         return (new EmployeeResource($employee))
             ->response()
@@ -123,6 +145,32 @@ class EmployeeController extends Controller
         $this->authorize('employee:manage');
 
         $validated = $request->validated();
+        $actor = $request->user();
+        $oldDepartmentId = $employee->department_id;
+        $oldRole = $employee->user?->role?->value;
+        $oldFirstName = $employee->first_name;
+        $oldLastName = $employee->last_name;
+        $oldJobTitle = $employee->job_title;
+        $oldPhone = $employee->phone;
+        $oldIsActive = $employee->user?->is_active;
+
+        if (! $actor->hasAdminAccess()) {
+            $headedDepartmentIds = $actor->headedDepartments()->pluck('departments.id');
+            $currentDepartmentId = $employee->department_id;
+            $targetDepartmentId = $validated['department_id'] ?? $currentDepartmentId;
+
+            if (! $headedDepartmentIds->contains($currentDepartmentId)
+                || ! $headedDepartmentIds->contains($targetDepartmentId)) {
+                abort(403, 'Department heads can only manage employees in their own department.');
+            }
+            if (($validated['role'] ?? $employee->user?->role?->value) === UserRole::ADMIN->value) {
+                abort(403, 'Department heads cannot assign administrator access.');
+            }
+            if (($validated['role'] ?? null) === UserRole::ADMIN->value
+                && $employee->user?->role === UserRole::ADMIN) {
+                abort(403, 'Department heads cannot change administrator access.');
+            }
+        }
 
         DB::transaction(function () use ($employee, $validated): void {
             $profileFields = array_intersect_key($validated, array_flip([
@@ -148,7 +196,43 @@ class EmployeeController extends Controller
             }
         });
 
-        $employee->load(['user', 'department']);
+        $employee->load(['user', 'department.head.profile']);
+
+        $changedFields = [];
+        if ($oldFirstName !== $employee->first_name) $changedFields[] = 'first name';
+        if ($oldLastName !== $employee->last_name) $changedFields[] = 'last name';
+        if ($oldJobTitle !== $employee->job_title) $changedFields[] = 'job title';
+        if ($oldPhone !== $employee->phone) $changedFields[] = 'phone';
+        if ($oldIsActive !== $employee->user?->is_active) $changedFields[] = 'status';
+        if ($oldDepartmentId !== $employee->department_id) $changedFields[] = 'department';
+        if ($oldRole !== $employee->user?->role?->value) $changedFields[] = 'role';
+        $changeText = $changedFields === [] ? 'profile details' : implode(', ', $changedFields);
+
+        ActivityLogger::log(
+            $actor,
+            $employee->department_id,
+            'employee.updated',
+            ($actor->profile?->first_name ?? $actor->email).' updated '.$employee->first_name.' '.$employee->last_name.' — changed '.$changeText,
+            EmployeeProfile::class,
+            $employee->id,
+            [
+                'subject_name' => trim($oldFirstName.' '.$oldLastName),
+                'old_first_name' => $oldFirstName,
+                'new_first_name' => $employee->first_name,
+                'old_last_name' => $oldLastName,
+                'new_last_name' => $employee->last_name,
+                'old_job_title' => $oldJobTitle,
+                'new_job_title' => $employee->job_title,
+                'old_phone' => $oldPhone,
+                'new_phone' => $employee->phone,
+                'old_is_active' => $oldIsActive,
+                'new_is_active' => $employee->user?->is_active,
+                'old_department_id' => $oldDepartmentId,
+                'new_department_id' => $employee->department_id,
+                'old_role' => $oldRole,
+                'new_role' => $employee->user?->role?->value,
+            ],
+        );
 
         return (new EmployeeResource($employee))
             ->response()
@@ -158,8 +242,26 @@ class EmployeeController extends Controller
     public function destroy(EmployeeProfile $employee): JsonResponse
     {
         $this->authorize('employee:manage');
+        $actor = request()->user();
 
+        if (! $actor->hasAdminAccess()
+            && ! $actor->headedDepartments()->whereKey($employee->department_id)->exists()) {
+            abort(403, 'Department heads can only remove employees in their own department.');
+        }
+
+        $departmentId = $employee->department_id;
+        $summaryName = trim($employee->first_name.' '.$employee->last_name);
+        $employeeId = $employee->id;
         $employee->delete();
+
+        ActivityLogger::log(
+            $actor,
+            $departmentId,
+            'employee.deleted',
+            ($actor->profile?->first_name ?? $actor->email).' removed '.$summaryName.' from the directory',
+            EmployeeProfile::class,
+            $employeeId,
+        );
 
         return response()->json(null, 204);
     }

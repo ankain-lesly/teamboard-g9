@@ -12,6 +12,8 @@ const EMPTY_AUTH_USER: AuthUser = {
   createdAt: '',
   updatedAt: '',
   profile: null,
+  canCreateEvents: false,
+  isDepartmentHead: false,
 };
 
 interface PersistedSession {
@@ -96,6 +98,9 @@ export const useSessionStore = create<SessionState>((set) => ({
       const nextUser: AuthUser = {
         ...state.currentUser,
         role,
+        canCreateEvents:
+          role === Role.ADMIN ||
+          (role === Role.EMPLOYEE && state.currentUser.isDepartmentHead),
         profile: state.currentUser.profile
           ? {
               ...state.currentUser.profile,
@@ -142,9 +147,16 @@ export function usePermissions() {
       return {
         role,
         isAdmin,
+        isDepartmentHead: state.currentUser.isDepartmentHead,
         isViewer: role === Role.VIEWER,
-        canManageEmployees: isAdmin,
-        canManageDepartments: isAdmin,
+        canManageEmployees:
+          isAdmin ||
+          (isEmployee && state.currentUser.isDepartmentHead),
+        canManageDepartments:
+          isAdmin ||
+          (isEmployee &&
+            state.currentUser.isDepartmentHead &&
+            state.currentUser.profile?.department.name === 'Human Resources'),
         canCreateAnnouncement: isAdmin || isEmployee,
         canPinAnnouncement: isAdmin,
         canDeleteAnyAnnouncement: isAdmin,
@@ -152,6 +164,8 @@ export function usePermissions() {
         canDeleteAnyDocument: isAdmin,
         canManageDocumentCategories: isAdmin,
         canSubmitFeedback: true,
+        canCreateEvents:
+          isAdmin || (isEmployee && state.currentUser.canCreateEvents),
       };
     })
   );

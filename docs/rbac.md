@@ -26,6 +26,18 @@ export function hasPermission(role: Role, action: string): boolean {
 }
 ```
 
+## Department Heads and Events
+
+Admins can assign an active employee as a department head. Each department has
+at most one head, and deleting the head's user record clears the assignment.
+
+Event creation is limited to admins and department heads. Admins, department
+heads, and event creators may update or delete an event; other employees may
+manage only events they created. Viewers remain read-only for event mutations,
+including when their account is associated with a department head assignment.
+The authentication response exposes `can_create_events`, and event resources
+expose `can_manage` so the UI can reflect the same authorization rules.
+
 ## Author & Repository
 
 - **Author:** Ankain Lesly ([@ankain-lesly](https://github.com/ankain-lesly))

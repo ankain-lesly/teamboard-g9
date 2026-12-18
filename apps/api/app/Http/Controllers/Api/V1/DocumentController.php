@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\DocumentStoreRequest;
 use App\Http\Resources\Api\V1\DocumentResource;
 use App\Models\Document;
+use App\Services\ActivityLogger;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -69,6 +70,15 @@ class DocumentController extends Controller
 
         $document->load(['category', 'uploadedBy.profile']);
 
+        ActivityLogger::log(
+            $request->user(),
+            $request->user()->profile?->department_id,
+            'document.uploaded',
+            ($request->user()->profile?->first_name ?? $request->user()->email).' uploaded document '.$document->title,
+            Document::class,
+            $document->id,
+        );
+
         return (new DocumentResource($document))
             ->response()
             ->setStatusCode(201);
@@ -86,7 +96,16 @@ class DocumentController extends Controller
     public function destroy(Document $document): JsonResponse
     {
         $this->authorize('delete', $document);
-
+        $actor = request()->user();
+        $departmentId = $document->uploadedBy?->profile?->department_id;
+        ActivityLogger::log(
+            $actor,
+            $departmentId,
+            'document.deleted',
+            ($actor->profile?->first_name ?? $actor->email).' deleted document '.$document->title,
+            Document::class,
+            $document->id,
+        );
         $document->delete();
 
         return response()->json(null, 204);

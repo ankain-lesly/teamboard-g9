@@ -167,6 +167,84 @@ class EmployeeApiTest extends TestCase
             ->assertForbidden();
     }
 
+    public function test_department_head_can_manage_only_own_department_employees(): void
+    {
+        $head = User::factory()->create();
+        $otherHead = User::factory()->create();
+        $headDepartment = Department::factory()->create(['head_id' => $head->id]);
+        $otherDepartment = Department::factory()->create(['head_id' => $otherHead->id]);
+        $ownProfile = EmployeeProfile::factory()->create([
+            'department_id' => $headDepartment->id,
+        ]);
+        $otherProfile = EmployeeProfile::factory()->create([
+            'department_id' => $otherDepartment->id,
+        ]);
+
+        $this->putJson("/api/v1/employees/{$ownProfile->id}", [
+            'job_title' => 'Department Lead',
+            'role' => UserRole::EMPLOYEE->value,
+        ], $this->authHeaders($head))
+            ->assertOk()
+            ->assertJsonPath('data.job_title', 'Department Lead');
+
+        $this->putJson("/api/v1/employees/{$ownProfile->id}", [
+            'role' => UserRole::ADMIN->value,
+        ], $this->authHeaders($head))
+            ->assertForbidden();
+
+        $this->putJson("/api/v1/employees/{$otherProfile->id}", [
+            'job_title' => 'Blocked',
+        ], $this->authHeaders($head))
+            ->assertForbidden();
+
+        $this->deleteJson("/api/v1/employees/{$otherProfile->id}", [], $this->authHeaders($head))
+            ->assertForbidden();
+    }
+
+    public function test_hr_head_can_create_users_and_admin_can_create_users_globally(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $hrHead = User::factory()->create();
+        $hrDepartment = Department::factory()->create([
+            'name' => 'Human Resources',
+            'head_id' => $hrHead->id,
+        ]);
+        $engineering = Department::factory()->create(['name' => 'Engineering']);
+
+        $this->postJson('/api/v1/employees', [
+            'email' => 'hr.created@teamboard.test',
+            'password' => 'TempPassword123!',
+            'role' => UserRole::EMPLOYEE->value,
+            'first_name' => 'HR',
+            'last_name' => 'Created',
+            'job_title' => 'HR Coordinator',
+            'department_id' => $hrDepartment->id,
+        ], $this->authHeaders($hrHead))
+            ->assertCreated();
+
+        $this->postJson('/api/v1/employees', [
+            'email' => 'admin.created@teamboard.test',
+            'password' => 'TempPassword123!',
+            'role' => UserRole::EMPLOYEE->value,
+            'first_name' => 'Admin',
+            'last_name' => 'Created',
+            'job_title' => 'Engineer',
+            'department_id' => $engineering->id,
+        ], $this->authHeaders($admin))
+            ->assertCreated();
+
+        $this->postJson('/api/v1/employees', [
+            'email' => 'blocked.hr@teamboard.test',
+            'password' => 'TempPassword123!',
+            'role' => UserRole::EMPLOYEE->value,
+            'first_name' => 'Blocked',
+            'last_name' => 'User',
+            'job_title' => 'Engineer',
+            'department_id' => $engineering->id,
+        ], $this->authHeaders($hrHead))
+            ->assertForbidden();
+    }
+
     public function test_viewer_has_read_only_access_to_employee_directory(): void
     {
         $viewer = User::factory()->viewer()->create();

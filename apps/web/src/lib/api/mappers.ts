@@ -3,13 +3,16 @@ import {
   AnnouncementWithRelations,
   AuthUser,
   Department,
+  DepartmentHead,
   DepartmentWithCount,
+  CompanyEvent,
   DocumentCategory,
   DocumentCategoryWithCount,
   DocumentWithRelations,
   EmployeeWithRelations,
   FeedbackCategory,
   FeedbackEntry,
+  EventDepartment,
   PaginationMeta,
   PublicUser,
   Role,
@@ -35,6 +38,14 @@ export interface ApiDepartment {
   employees_count?: number;
   announcement_count?: number;
   announcements_count?: number;
+  head_id?: string | null;
+  head?: {
+    id: string;
+    full_name: string;
+    email: string;
+    job_title?: string | null;
+    avatar_url?: string | null;
+  } | null;
   created_at?: string;
   updated_at?: string;
 }
@@ -45,6 +56,8 @@ export interface ApiUser {
   email: string;
   role: string;
   is_active?: boolean;
+  can_create_events?: boolean;
+  is_department_head?: boolean;
   created_at?: string;
   updated_at?: string;
   profile?: ApiEmployeeProfile | null;
@@ -83,6 +96,33 @@ export interface ApiDocumentCategory {
   name: string;
   document_count?: number;
   documents_count?: number;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface ApiEvent {
+  id: string;
+  title: string;
+  description?: string | null;
+  location?: string | null;
+  starts_at: string;
+  ends_at?: string | null;
+  department?: {
+    id: string;
+    name: string;
+    description?: string | null;
+    color?: string | null;
+    slug?: string | null;
+  } | null;
+  creator?: {
+    id: string;
+    full_name: string;
+    email: string;
+  } | null;
+  created_by_id: string;
+  attendees_count?: number;
+  is_going?: boolean;
+  can_manage?: boolean;
   created_at?: string;
   updated_at?: string;
 }
@@ -138,10 +178,22 @@ export function mapPaginationMeta(meta?: LaravelPaginationMeta): PaginationMeta 
 }
 
 export function mapDepartment(raw: ApiDepartment): Department {
+  const head: DepartmentHead | null = raw.head
+    ? {
+        id: raw.head.id,
+        fullName: raw.head.full_name,
+        email: raw.head.email,
+        jobTitle: raw.head.job_title ?? null,
+        avatarUrl: raw.head.avatar_url ?? null,
+      }
+    : null;
+
   return {
     id: raw.id,
     name: raw.name,
     description: raw.description ?? null,
+    headId: raw.head_id ?? head?.id ?? null,
+    head,
   };
 }
 
@@ -203,6 +255,9 @@ export function mapAuthUser(raw: ApiUser): AuthUser {
   const publicUser = mapPublicUser(raw);
   return {
     ...publicUser,
+    canCreateEvents:
+      raw.can_create_events ?? publicUser.role === Role.ADMIN,
+    isDepartmentHead: raw.is_department_head ?? false,
     profile: raw.profile ? mapEmployee(raw.profile, raw) : null,
   };
 }
@@ -250,6 +305,38 @@ export function mapAnnouncement(
     departmentId: raw.department_id ?? department?.id ?? null,
     department,
     author,
+  };
+}
+
+export function mapEvent(raw: ApiEvent): CompanyEvent {
+  const department: EventDepartment | null = raw.department
+    ? {
+        id: raw.department.id,
+        name: raw.department.name,
+        description: raw.department.description ?? null,
+        color: raw.department.color ?? null,
+        slug: raw.department.slug ?? null,
+      }
+    : null;
+  const creatorEmail = raw.creator?.email ?? '';
+
+  return {
+    id: raw.id,
+    title: raw.title,
+    description: raw.description ?? null,
+    location: raw.location ?? null,
+    startsAt: raw.starts_at,
+    endsAt: raw.ends_at ?? null,
+    department,
+    creator: {
+      id: raw.creator?.id ?? raw.created_by_id,
+      fullName: raw.creator?.full_name ?? creatorEmail,
+      email: creatorEmail,
+    },
+    createdById: raw.created_by_id,
+    attendeesCount: raw.attendees_count ?? 0,
+    isGoing: raw.is_going ?? false,
+    canManage: raw.can_manage ?? false,
   };
 }
 
