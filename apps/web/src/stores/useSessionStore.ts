@@ -147,6 +147,7 @@ export function usePermissions() {
       return {
         role,
         isAdmin,
+        isDepartmentHead: state.currentUser.isDepartmentHead,
         isViewer: role === Role.VIEWER,
         canManageEmployees:
           isAdmin ||

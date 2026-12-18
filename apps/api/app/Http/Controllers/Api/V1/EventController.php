@@ -8,6 +8,7 @@ use App\Http\Requests\Api\V1\EventStoreRequest;
 use App\Http\Resources\Api\V1\EventResource;
 use App\Models\Event;
 use App\Models\User;
+use App\Services\ActivityLogger;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -75,6 +76,15 @@ class EventController extends Controller
 
         $this->loadEventResponseData($event, $request->user());
 
+        ActivityLogger::log(
+            $request->user(),
+            $event->department_id,
+            'event.created',
+            ($request->user()->profile?->first_name ?? $request->user()->email).' created event '.$event->title,
+            Event::class,
+            $event->id,
+        );
+
         return (new EventResource($event))
             ->response()
             ->setStatusCode(201);
@@ -92,8 +102,19 @@ class EventController extends Controller
     public function update(EventStoreRequest $request, Event $event): JsonResponse
     {
         $this->authorize('update', $event);
+        $oldTitle = $event->title;
         $event->update($request->validated());
         $this->loadEventResponseData($event, $request->user());
+
+        ActivityLogger::log(
+            $request->user(),
+            $event->department_id,
+            'event.updated',
+            ($request->user()->profile?->first_name ?? $request->user()->email).' updated event '.$event->title,
+            Event::class,
+            $event->id,
+            ['old_title' => $oldTitle, 'new_title' => $event->title],
+        );
 
         return (new EventResource($event))
             ->response()
@@ -103,6 +124,15 @@ class EventController extends Controller
     public function destroy(Event $event): JsonResponse
     {
         $this->authorize('delete', $event);
+        $actor = request()->user();
+        ActivityLogger::log(
+            $actor,
+            $event->department_id,
+            'event.deleted',
+            ($actor->profile?->first_name ?? $actor->email).' deleted event '.$event->title,
+            Event::class,
+            $event->id,
+        );
         $event->delete();
 
         return response()->json(null, 204);

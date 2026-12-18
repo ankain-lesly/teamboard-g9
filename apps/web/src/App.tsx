@@ -55,6 +55,11 @@ const OrgChartPage = lazy(() =>
     default: module.OrgChartPage,
   }))
 );
+const ActivityLogsPage = lazy(() =>
+  import('./pages/ActivityLogsPage').then((module) => ({
+    default: module.ActivityLogsPage,
+  }))
+);
 const ResetPasswordPage = lazy(() =>
   import('./pages/ResetPasswordPage').then((module) => ({
     default: module.ResetPasswordPage,
@@ -105,6 +110,7 @@ export default function App() {
                 <Route path="/documents" element={<DocumentsPage />} />
                 <Route path="/events" element={<EventsPage />} />
                 <Route path="/org-chart" element={<OrgChartPage />} />
+                <Route path="/activity-logs" element={<ActivityLogsPage />} />
                 <Route path="/departments" element={<DepartmentsPage />} />
                 <Route path="/feedback" element={<FeedbackPage />} />
                 <Route path="/settings" element={<SettingsPage />} />

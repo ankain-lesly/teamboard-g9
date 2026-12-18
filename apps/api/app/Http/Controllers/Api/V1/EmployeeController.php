@@ -13,6 +13,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use App\Services\ActivityLogger;
 
 class EmployeeController extends Controller
 {
@@ -113,6 +114,16 @@ class EmployeeController extends Controller
 
         $employee->load(['user', 'department.head.profile']);
 
+        ActivityLogger::log(
+            $request->user(),
+            $employee->department_id,
+            'employee.created',
+            ($request->user()->profile?->first_name ?? $request->user()->email).' added '.$employee->first_name.' '.$employee->last_name.' to '.$employee->department->name,
+            EmployeeProfile::class,
+            $employee->id,
+            ['role' => $employee->user?->role?->value],
+        );
+
         return (new EmployeeResource($employee))
             ->response()
             ->setStatusCode(201);
@@ -135,6 +146,8 @@ class EmployeeController extends Controller
 
         $validated = $request->validated();
         $actor = $request->user();
+        $oldDepartmentId = $employee->department_id;
+        $oldRole = $employee->user?->role?->value;
 
         if (! $actor->hasAdminAccess()) {
             $headedDepartmentIds = $actor->headedDepartments()->pluck('departments.id');
@@ -180,6 +193,21 @@ class EmployeeController extends Controller
 
         $employee->load(['user', 'department.head.profile']);
 
+        ActivityLogger::log(
+            $actor,
+            $employee->department_id,
+            'employee.updated',
+            ($actor->profile?->first_name ?? $actor->email).' updated '.$employee->first_name.' '.$employee->last_name,
+            EmployeeProfile::class,
+            $employee->id,
+            [
+                'old_department_id' => $oldDepartmentId,
+                'new_department_id' => $employee->department_id,
+                'old_role' => $oldRole,
+                'new_role' => $employee->user?->role?->value,
+            ],
+        );
+
         return (new EmployeeResource($employee))
             ->response()
             ->setStatusCode(200);
@@ -195,7 +223,19 @@ class EmployeeController extends Controller
             abort(403, 'Department heads can only remove employees in their own department.');
         }
 
+        $departmentId = $employee->department_id;
+        $summaryName = trim($employee->first_name.' '.$employee->last_name);
+        $employeeId = $employee->id;
         $employee->delete();
+
+        ActivityLogger::log(
+            $actor,
+            $departmentId,
+            'employee.deleted',
+            ($actor->profile?->first_name ?? $actor->email).' removed '.$summaryName.' from the directory',
+            EmployeeProfile::class,
+            $employeeId,
+        );
 
         return response()->json(null, 204);
     }

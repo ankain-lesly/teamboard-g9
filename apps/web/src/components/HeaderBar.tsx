@@ -39,6 +39,7 @@ const ROUTE_TITLES: Array<{ path: string; title: string }> = [
   { path: '/documents', title: 'Documents' },
   { path: '/events', title: 'Events & Calendar' },
   { path: '/org-chart', title: 'Org Chart' },
+  { path: '/activity-logs', title: 'Activity Logs' },
   { path: '/departments', title: 'Departments' },
   { path: '/feedback', title: 'Feedback' },
   { path: '/settings', title: 'Settings' },

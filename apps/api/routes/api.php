@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\V1\AnnouncementController;
+use App\Http\Controllers\Api\V1\ActivityLogController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\DashboardController;
 use App\Http\Controllers\Api\V1\DepartmentController;
@@ -29,6 +30,7 @@ Route::prefix('auth')->group(function () {
 
 // Protected routes (require authentication)
 Route::middleware('auth:sanctum')->group(function () {
+    Route::get('/activity-logs', [ActivityLogController::class, 'index']);
     // Feedback (Viewers are allowed to view and submit feedback)
     Route::get('feedback', [FeedbackController::class, 'index']);
     Route::post('feedback', [FeedbackController::class, 'store']);

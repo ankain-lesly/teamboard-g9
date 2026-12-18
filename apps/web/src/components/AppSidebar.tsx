@@ -8,6 +8,7 @@ import {
   Megaphone,
   MessageSquarePlus,
   Network,
+  ScrollText,
   Settings,
   Users,
 } from 'lucide-react';
@@ -34,7 +35,7 @@ import {
   useSidebar,
 } from '@/components/ui/sidebar';
 import { useWorkspaceCountsQuery } from '@/lib/api/overview';
-import { useSessionStore } from '../stores/useSessionStore';
+import { usePermissions, useSessionStore } from '../stores/useSessionStore';
 import { ProfileMenuContent } from './ProfileMenuContent';
 
 function BrandMark() {
@@ -103,6 +104,7 @@ export function AppSidebar() {
   const { pathname } = useLocation();
   const { isMobile, setOpenMobile } = useSidebar();
   const currentUser = useSessionStore((s) => s.currentUser);
+  const { isAdmin, isDepartmentHead } = usePermissions();
   const { data: countsData } = useWorkspaceCountsQuery();
   const counts = countsData?.data;
   const totalActiveEmployees = counts?.activeEmployeesCount;
@@ -179,6 +181,16 @@ export function AppSidebar() {
       badgeClass: '',
     },
     {
+      id: 'activity-logs',
+      to: '/activity-logs',
+      label: 'Activity Logs',
+      isActive: pathname.startsWith('/activity-logs'),
+      icon: <ScrollText className="h-4 w-4" strokeWidth={1.75} />,
+      badge: undefined,
+      badgeClass: '',
+      restricted: true,
+    },
+    {
       id: 'departments',
       to: '/departments',
       label: 'Departments',
@@ -252,7 +264,13 @@ export function AppSidebar() {
           </SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu className="gap-1">
-              {workspaceItems.map((item) => (
+              {workspaceItems
+                .filter((item) =>
+                  item.id !== 'activity-logs'
+                    ? true
+                    : isAdmin || isDepartmentHead
+                )
+                .map((item) => (
                 <SidebarMenuItem key={item.id}>
                   <SidebarMenuButton
                     isActive={item.isActive}

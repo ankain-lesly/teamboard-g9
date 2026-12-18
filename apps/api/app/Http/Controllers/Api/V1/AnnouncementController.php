@@ -7,6 +7,7 @@ use App\Http\Requests\Api\V1\AnnouncementPinRequest;
 use App\Http\Requests\Api\V1\AnnouncementStoreRequest;
 use App\Http\Resources\Api\V1\AnnouncementResource;
 use App\Models\Announcement;
+use App\Services\ActivityLogger;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -68,6 +69,15 @@ class AnnouncementController extends Controller
 
         $announcement->load(['author.profile', 'department']);
 
+        ActivityLogger::log(
+            $request->user(),
+            $announcement->department_id,
+            'announcement.created',
+            ($request->user()->profile?->first_name ?? $request->user()->email).' created announcement '.$announcement->title,
+            Announcement::class,
+            $announcement->id,
+        );
+
         return (new AnnouncementResource($announcement))
             ->response()
             ->setStatusCode(201);
@@ -85,9 +95,19 @@ class AnnouncementController extends Controller
     public function update(AnnouncementStoreRequest $request, Announcement $announcement): JsonResponse
     {
         $this->authorize('update', $announcement);
-
+        $oldTitle = $announcement->title;
         $announcement->update($request->validated());
         $announcement->load(['author.profile', 'department']);
+
+        ActivityLogger::log(
+            $request->user(),
+            $announcement->department_id,
+            'announcement.updated',
+            ($request->user()->profile?->first_name ?? $request->user()->email).' updated announcement '.$announcement->title,
+            Announcement::class,
+            $announcement->id,
+            ['old_title' => $oldTitle, 'new_title' => $announcement->title],
+        );
 
         return (new AnnouncementResource($announcement))
             ->response()
@@ -97,7 +117,15 @@ class AnnouncementController extends Controller
     public function destroy(Announcement $announcement): JsonResponse
     {
         $this->authorize('delete', $announcement);
-
+        $actor = request()->user();
+        ActivityLogger::log(
+            $actor,
+            $announcement->department_id,
+            'announcement.deleted',
+            ($actor->profile?->first_name ?? $actor->email).' deleted announcement '.$announcement->title,
+            Announcement::class,
+            $announcement->id,
+        );
         $announcement->delete();
 
         return response()->json(null, 204);
@@ -106,9 +134,19 @@ class AnnouncementController extends Controller
     public function pin(AnnouncementPinRequest $request, Announcement $announcement): JsonResponse
     {
         $this->authorize('announcement:pin');
-
+        $oldPinned = $announcement->is_pinned;
         $announcement->update(['is_pinned' => $request->boolean('is_pinned')]);
         $announcement->load(['author.profile', 'department']);
+
+        ActivityLogger::log(
+            $request->user(),
+            $announcement->department_id,
+            'announcement.pinned',
+            ($request->user()->profile?->first_name ?? $request->user()->email).' changed pin status for '.$announcement->title,
+            Announcement::class,
+            $announcement->id,
+            ['old_is_pinned' => $oldPinned, 'new_is_pinned' => $announcement->is_pinned],
+        );
 
         return (new AnnouncementResource($announcement))
             ->response()
