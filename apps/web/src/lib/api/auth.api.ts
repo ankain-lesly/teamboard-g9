@@ -26,8 +26,33 @@ export function useCurrentUserQuery() {
     queryFn: async (): Promise<AuthUser> => {
       const response = await apiRequest<{ data: ApiUser }>('/auth/me');
       const mapped = mapAuthUser(response.data);
-      useSessionStore.getState().setCurrentUser(mapped);
-      return mapped;
+      const store = useSessionStore.getState();
+      const previewRole = store.currentUser.role;
+      const keepPreviewRole =
+        mapped.canSwitchRoles &&
+        (mapped.switchableRoles.includes(previewRole) ||
+          previewRole === Role.ADMIN);
+      const current = keepPreviewRole
+        ? {
+            ...mapped,
+            role: previewRole,
+            canCreateEvents:
+              previewRole === Role.ADMIN ||
+              (previewRole === Role.EMPLOYEE &&
+                mapped.isDepartmentHead),
+            profile: mapped.profile
+              ? {
+                  ...mapped.profile,
+                  user: {
+                    ...mapped.profile.user,
+                    role: previewRole,
+                  },
+                }
+              : null,
+          }
+        : mapped;
+      store.setCurrentUser(current);
+      return current;
     },
     initialData: currentUser,
     enabled: isAuthenticated && Boolean(token),
@@ -68,7 +93,9 @@ export function useLoginMutation() {
       return { user, token };
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: AUTH_QUERY_KEY });
+      queryClient.invalidateQueries({
+        queryKey: AUTH_QUERY_KEY,
+      });
     },
   });
 }
@@ -163,16 +190,29 @@ export function useLogoutMutation() {
 }
 
 export function useSwitchRoleMutation() {
-  const queryClient = useQueryClient();
   const switchRole = useSessionStore((s) => s.switchRole);
+  const currentUser = useSessionStore((s) => s.currentUser);
 
   return useMutation({
     mutationFn: async (nextRole: Role) => {
+      const allowedRoles =
+        currentUser.switchableRoles?.length
+          ? currentUser.switchableRoles
+          : currentUser.role === Role.ADMIN
+            ? [Role.ADMIN, Role.EMPLOYEE, Role.VIEWER]
+            : currentUser.role === Role.EMPLOYEE
+              ? [Role.EMPLOYEE, Role.VIEWER]
+              : [];
+      if (!allowedRoles.includes(nextRole)) {
+        throw new Error(
+          `Access denied: this account cannot switch to ${nextRole}.`
+        );
+      }
       switchRole(nextRole);
       return nextRole;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: AUTH_QUERY_KEY });
+      // Role switching is a persisted preview. Do not refetch or replace /auth/me.
     },
   });
 }

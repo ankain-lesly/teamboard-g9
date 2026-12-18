@@ -97,4 +97,30 @@ class User extends Authenticatable
             ->where('name', 'Human Resources')
             ->exists();
     }
+
+    public function canSwitchRoles(): bool
+    {
+        return $this->hasAdminAccess() || $this->role === UserRole::EMPLOYEE;
+    }
+
+    /** @return array<int, string> */
+    public function switchableRoles(): array
+    {
+        if ($this->hasAdminAccess()) {
+            return [
+                UserRole::ADMIN->value,
+                UserRole::EMPLOYEE->value,
+                UserRole::VIEWER->value,
+            ];
+        }
+
+        if ($this->role === UserRole::EMPLOYEE) {
+            return [
+                UserRole::EMPLOYEE->value,
+                UserRole::VIEWER->value,
+            ];
+        }
+
+        return [];
+    }
 }

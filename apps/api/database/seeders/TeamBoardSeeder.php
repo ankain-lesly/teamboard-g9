@@ -9,6 +9,7 @@ use App\Models\Department;
 use App\Models\Document;
 use App\Models\DocumentCategory;
 use App\Models\EmployeeProfile;
+use App\Models\Event;
 use App\Models\Feedback;
 use App\Models\User;
 use Illuminate\Database\Seeder;
@@ -311,6 +312,205 @@ class TeamBoardSeeder extends Seeder
                     'submitted_by_id' => $feedbackAuthors[$index % max(1, $feedbackAuthors->count())]->id,
                 ],
             );
+        }
+
+        $eventCreators = [
+            'Engineering' => $employee,
+            'Human Resources' => User::query()->where('email', 'mia.green@teamboard.test')->first() ?? $author,
+            'Design' => $designer,
+            'Operations' => User::query()->where('email', 'nora.lewis@teamboard.test')->first() ?? $author,
+            'Sales' => User::query()->where('email', 'liam.brown@teamboard.test')->first() ?? $author,
+            'Marketing' => User::query()->where('email', 'ava.stone@teamboard.test')->first() ?? $author,
+            'Finance' => User::query()->where('email', 'noah.gray@teamboard.test')->first() ?? $author,
+            'Customer Support' => User::query()->where('email', 'ella.white@teamboard.test')->first() ?? $author,
+        ];
+
+        $eventSeeds = [
+            [
+                'title' => 'Company Town Hall',
+                'description' => 'Quarterly company updates, team highlights, and open questions.',
+                'location' => 'Main Conference Hall',
+                'starts_at' => now()->addDays(7)->setTime(14, 0),
+                'ends_at' => now()->addDays(7)->setTime(15, 30),
+                'department_id' => null,
+                'creator' => $admin,
+                'attendees' => ['going' => 20, 'not_going' => 4],
+            ],
+            [
+                'title' => 'Leadership Planning Session',
+                'description' => 'Leadership planning, priorities, dependencies, and staffing.',
+                'location' => 'Executive Meeting Room',
+                'starts_at' => now()->addDays(3)->setTime(10, 0),
+                'ends_at' => now()->addDays(3)->setTime(11, 30),
+                'department_id' => null,
+                'creator' => $admin,
+                'attendees' => ['going' => 12, 'not_going' => 2],
+            ],
+            [
+                'title' => 'Engineering Sprint Planning',
+                'description' => 'Plan sprint goals, estimate work, and confirm owners.',
+                'location' => 'Engineering Room',
+                'starts_at' => now()->addDays(2)->setTime(9, 30),
+                'ends_at' => now()->addDays(2)->setTime(11, 0),
+                'department_id' => $departments['Engineering']->id,
+                'creator' => $eventCreators['Engineering'],
+                'attendees' => ['going' => 8, 'not_going' => 2],
+            ],
+            [
+                'title' => 'HR Benefits Q&A',
+                'description' => 'Ask Human Resources about benefits, leave, wellbeing, and enrollment.',
+                'location' => 'People Center',
+                'starts_at' => now()->addDays(5)->setTime(13, 0),
+                'ends_at' => now()->addDays(5)->setTime(14, 0),
+                'department_id' => $departments['Human Resources']->id,
+                'creator' => $eventCreators['Human Resources'],
+                'attendees' => ['going' => 10, 'not_going' => 3],
+            ],
+            [
+                'title' => 'Design Showcase',
+                'description' => 'Review latest product concepts and collect cross-team feedback.',
+                'location' => 'Design Studio',
+                'starts_at' => now()->addDays(4)->setTime(15, 0),
+                'ends_at' => now()->addDays(4)->setTime(16, 30),
+                'department_id' => $departments['Design']->id,
+                'creator' => $eventCreators['Design'],
+                'attendees' => ['going' => 9, 'not_going' => 2],
+            ],
+            [
+                'title' => 'Operations Safety Workshop',
+                'description' => 'Office safety procedures, visitor processes, and emergency drills.',
+                'location' => 'Operations Training Room',
+                'starts_at' => now()->addDays(10)->setTime(11, 0),
+                'ends_at' => now()->addDays(10)->setTime(12, 30),
+                'department_id' => $departments['Operations']->id,
+                'creator' => $eventCreators['Operations'],
+                'attendees' => ['going' => 7, 'not_going' => 3],
+            ],
+            [
+                'title' => 'Sales Pipeline Review',
+                'description' => 'Review pipeline health, priority accounts, and next-quarter targets.',
+                'location' => 'Sales War Room',
+                'starts_at' => now()->addDays(6)->setTime(9, 0),
+                'ends_at' => now()->addDays(6)->setTime(10, 30),
+                'department_id' => $departments['Sales']->id,
+                'creator' => $eventCreators['Sales'],
+                'attendees' => ['going' => 6, 'not_going' => 2],
+            ],
+            [
+                'title' => 'Marketing Campaign Kickoff',
+                'description' => 'Campaign timeline, creative ownership, channels, and success metrics.',
+                'location' => 'Marketing Lab',
+                'starts_at' => now()->addDays(8)->setTime(10, 30),
+                'ends_at' => now()->addDays(8)->setTime(12, 0),
+                'department_id' => $departments['Marketing']->id,
+                'creator' => $eventCreators['Marketing'],
+                'attendees' => ['going' => 8, 'not_going' => 2],
+            ],
+            [
+                'title' => 'Monthly Finance Close',
+                'description' => 'Review deadlines, missing records, forecasts, and reporting status.',
+                'location' => 'Finance Office',
+                'starts_at' => now()->addDays(11)->setTime(14, 0),
+                'ends_at' => now()->addDays(11)->setTime(15, 0),
+                'department_id' => $departments['Finance']->id,
+                'creator' => $eventCreators['Finance'],
+                'attendees' => ['going' => 5, 'not_going' => 2],
+            ],
+            [
+                'title' => 'Customer Support Forum',
+                'description' => 'Share customer trends, escalations, and service improvements.',
+                'location' => 'Support Operations',
+                'starts_at' => now()->addDays(9)->setTime(13, 30),
+                'ends_at' => now()->addDays(9)->setTime(14, 30),
+                'department_id' => $departments['Customer Support']->id,
+                'creator' => $eventCreators['Customer Support'],
+                'attendees' => ['going' => 7, 'not_going' => 2],
+            ],
+            [
+                'title' => 'Q3 Engineering Retrospective',
+                'description' => 'What went well, what to improve, and follow-up actions.',
+                'location' => 'Engineering Room',
+                'starts_at' => now()->subDays(14)->setTime(15, 0),
+                'ends_at' => now()->subDays(14)->setTime(16, 0),
+                'department_id' => $departments['Engineering']->id,
+                'creator' => $eventCreators['Engineering'],
+                'attendees' => ['going' => 10, 'not_going' => 1],
+            ],
+            [
+                'title' => 'Spring Project Showcase',
+                'description' => 'A completed project demo and lessons learned from cross-functional teams.',
+                'location' => 'Main Conference Hall',
+                'starts_at' => now()->subDays(5)->setTime(10, 0),
+                'ends_at' => now()->subDays(5)->setTime(12, 0),
+                'department_id' => null,
+                'creator' => $admin,
+                'attendees' => ['going' => 14, 'not_going' => 3],
+            ],
+        ];
+
+        $activeUsers = User::query()->where('is_active', true)->orderBy('email')->get();
+        $seededEvents = [];
+
+        foreach ($eventSeeds as $eventIndex => $seed) {
+            $event = Event::query()->updateOrCreate(
+                ['title' => $seed['title']],
+                [
+                    'description' => $seed['description'],
+                    'location' => $seed['location'],
+                    'starts_at' => $seed['starts_at'],
+                    'ends_at' => $seed['ends_at'],
+                    'department_id' => $seed['department_id'],
+                    'created_by_id' => $seed['creator']->id,
+                ],
+            );
+            $seededEvents[] = $event;
+
+            $attendeeCount = min($activeUsers->count(), (int) $seed['attendees']['going']);
+            $notGoingCount = min(
+                $activeUsers->count() - $attendeeCount,
+                (int) $seed['attendees']['not_going'],
+            );
+            $goingUsers = $activeUsers->slice(
+                ($eventIndex * 2) % max(1, $activeUsers->count()),
+                $attendeeCount,
+            );
+            if ($goingUsers->count() < $attendeeCount) {
+                $goingUsers = $activeUsers
+                    ->take($attendeeCount - $goingUsers->count())
+                    ->concat($goingUsers)
+                    ->unique('id')
+                    ->take($attendeeCount);
+            }
+
+            $notGoingUsers = $activeUsers
+                ->reject(fn (User $user) => $goingUsers->contains('id', $user->id))
+                ->take($notGoingCount);
+            $rsvps = [];
+            foreach ($goingUsers as $user) {
+                $rsvps[$user->id] = ['status' => 'going'];
+            }
+            foreach ($notGoingUsers as $user) {
+                $rsvps[$user->id] = ['status' => 'not_going'];
+            }
+            $event->attendees()->sync($rsvps);
+        }
+
+        $alex = $admin;
+        foreach ([
+            'Company Town Hall',
+            'Leadership Planning Session',
+            'Engineering Sprint Planning',
+            'HR Benefits Q&A',
+            'Design Showcase',
+            'Spring Project Showcase',
+            'Marketing Campaign Kickoff',
+        ] as $title) {
+            $event = collect($seededEvents)->first(fn (Event $event) => $event->title === $title);
+            if ($event) {
+                $event->attendees()->syncWithoutDetaching([
+                    $alex->id => ['status' => 'going'],
+                ]);
+            }
         }
 
         $activitySeeds = [

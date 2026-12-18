@@ -84,4 +84,5 @@ export interface NotificationItem {
   timeAgo: string;
   unread: boolean;
   route?: string;
+  assignedToCurrentUser?: boolean;
 }

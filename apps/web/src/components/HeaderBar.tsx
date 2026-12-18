@@ -281,7 +281,9 @@ export function HeaderBar() {
                     }}
                     className={`w-full rounded-xl p-2.5 text-left text-xs transition-colors hover:border-[var(--accent-blue)]/40 ${
                       item.unread
-                        ? 'bg-[var(--bg-elevated)]'
+                        ? item.assignedToCurrentUser
+                          ? 'border border-[var(--accent-blue)]/40 bg-[var(--accent-blue)]/10 ring-1 ring-[var(--accent-blue)]/10'
+                          : 'bg-[var(--bg-elevated)]'
                         : 'bg-transparent opacity-75 hover:bg-[var(--bg-elevated)]/60'
                     }`}
                   >

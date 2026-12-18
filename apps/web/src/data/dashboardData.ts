@@ -407,6 +407,15 @@ export const INITIAL_NOTIFICATIONS: NotificationItem[] = [
     route: '/documents',
   },
   {
+    id: 'notif-event',
+    title: 'Event invitation for Alex Morgan',
+    detail: 'Company Town Hall was assigned to you and is coming up soon.',
+    timeAgo: '30m ago',
+    unread: true,
+    route: '/events',
+    assignedToCurrentUser: true,
+  },
+  {
     id: 'notif-3',
     title: 'Lucas Ferreira joined Product & Design',
     detail: 'Profile added to the TeamBoard directory.',
