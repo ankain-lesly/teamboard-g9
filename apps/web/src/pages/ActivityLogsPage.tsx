@@ -72,6 +72,70 @@ function initials(name: string) {
     .toUpperCase();
 }
 
+const METADATA_LABELS: Record<string, string> = {
+  old_role: 'Previous role',
+  new_role: 'New role',
+  old_department_id: 'Previous department',
+  new_department_id: 'New department',
+  old_job_title: 'Previous job title',
+  new_job_title: 'New job title',
+  old_phone: 'Previous phone',
+  new_phone: 'New phone',
+  old_is_active: 'Previous status',
+  new_is_active: 'New status',
+  old_first_name: 'Previous first name',
+  new_first_name: 'New first name',
+  old_last_name: 'Previous last name',
+  new_last_name: 'New last name',
+  old_name: 'Previous name',
+  new_name: 'New name',
+  old_head_id: 'Previous head',
+  new_head_id: 'New head',
+  old_is_pinned: 'Previously pinned',
+  new_is_pinned: 'Now pinned',
+};
+
+function formatMetadataValue(key: string, value: unknown) {
+  if (typeof value === 'boolean') {
+    if (key.includes('is_active')) return value ? 'Active' : 'Inactive';
+    return value ? 'Yes' : 'No';
+  }
+  if (value === null || value === '') return 'Unassigned';
+  return String(value);
+}
+
+function getChangedMetadata(metadata: Record<string, unknown> | null) {
+  if (!metadata) return [];
+
+  const entries: Array<{ key: string; label: string; before: unknown; after: unknown }> = [];
+  const pairs = [
+    ['old_role', 'new_role'],
+    ['old_department_id', 'new_department_id'],
+    ['old_job_title', 'new_job_title'],
+    ['old_phone', 'new_phone'],
+    ['old_is_active', 'new_is_active'],
+    ['old_first_name', 'new_first_name'],
+    ['old_last_name', 'new_last_name'],
+    ['old_name', 'new_name'],
+    ['old_head_id', 'new_head_id'],
+    ['old_is_pinned', 'new_is_pinned'],
+  ] as const;
+
+  for (const [beforeKey, afterKey] of pairs) {
+    if (!(beforeKey in metadata) && !(afterKey in metadata)) continue;
+    const before = metadata[beforeKey];
+    const after = metadata[afterKey];
+    if (before === after) continue;
+    entries.push({
+      key: beforeKey,
+      label: METADATA_LABELS[beforeKey] ?? beforeKey,
+      before,
+      after,
+    });
+  }
+  return entries;
+}
+
 export function ActivityLogsPage() {
   const { isAdmin } = usePermissions();
   const [departmentId, setDepartmentId] = useState('all');
@@ -217,6 +281,7 @@ export function ActivityLogsPage() {
           <ul className="divide-y divide-[var(--border-subtle)]">
             {logsQuery.data?.data.map((log) => {
               const timestamp = formatTimestamp(log.createdAt);
+              const metadataChanges = getChangedMetadata(log.metadata);
               return (
                 <li key={log.id} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center">
                   <div className="flex min-w-0 flex-1 items-start gap-3">
@@ -248,6 +313,42 @@ export function ActivityLogsPage() {
                       <p className="mt-1.5 text-xs leading-relaxed text-[var(--text-secondary)]">
                         {log.summary}
                       </p>
+                      {metadataChanges.length > 0 && (
+                        <div className="mt-2 flex flex-wrap gap-1.5">
+                          {metadataChanges.map((change) => {
+                            const beforeValue =
+                              change.key.includes('department_id')
+                                ? departments.find(
+                                    (department) =>
+                                      department.id === change.before
+                                  )?.name ?? 'Unassigned'
+                                : formatMetadataValue(change.key, change.before);
+                            const afterValue =
+                              change.key.includes('department_id')
+                                ? departments.find(
+                                    (department) =>
+                                      department.id === change.after
+                                  )?.name ?? 'Unassigned'
+                                : formatMetadataValue(
+                                    change.key.replace(/^old_/, 'new_'),
+                                    change.after
+                                  );
+                            return (
+                              <span
+                                key={`${change.key}-${change.after}`}
+                                className="inline-flex max-w-full flex-wrap items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2 py-1 text-[9.5px] text-[var(--text-secondary)]"
+                              >
+                                <span className="font-medium">{change.label.replace(/^Previous\s+/i, '')}:</span>
+                                <span className="line-through opacity-60">{beforeValue}</span>
+                                <span aria-hidden="true">→</span>
+                                <span className="font-semibold text-[var(--text-primary)]">
+                                  {afterValue}
+                                </span>
+                              </span>
+                            );
+                          })}
+                        </div>
+                      )}
                     </div>
                   </div>
                   <div className="shrink-0 text-left sm:text-right">

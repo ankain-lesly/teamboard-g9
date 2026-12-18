@@ -332,7 +332,7 @@ export function DirectoryPage() {
             </button>
           </div>
 
-          {selectedEmployee && canManageEmployee(selectedEmployee) && (
+          {canManageEmployees && (
             <Button
               type="button"
               onClick={openCreateDialog}

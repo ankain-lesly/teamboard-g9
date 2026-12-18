@@ -148,6 +148,11 @@ class EmployeeController extends Controller
         $actor = $request->user();
         $oldDepartmentId = $employee->department_id;
         $oldRole = $employee->user?->role?->value;
+        $oldFirstName = $employee->first_name;
+        $oldLastName = $employee->last_name;
+        $oldJobTitle = $employee->job_title;
+        $oldPhone = $employee->phone;
+        $oldIsActive = $employee->user?->is_active;
 
         if (! $actor->hasAdminAccess()) {
             $headedDepartmentIds = $actor->headedDepartments()->pluck('departments.id');
@@ -193,14 +198,35 @@ class EmployeeController extends Controller
 
         $employee->load(['user', 'department.head.profile']);
 
+        $changedFields = [];
+        if ($oldFirstName !== $employee->first_name) $changedFields[] = 'first name';
+        if ($oldLastName !== $employee->last_name) $changedFields[] = 'last name';
+        if ($oldJobTitle !== $employee->job_title) $changedFields[] = 'job title';
+        if ($oldPhone !== $employee->phone) $changedFields[] = 'phone';
+        if ($oldIsActive !== $employee->user?->is_active) $changedFields[] = 'status';
+        if ($oldDepartmentId !== $employee->department_id) $changedFields[] = 'department';
+        if ($oldRole !== $employee->user?->role?->value) $changedFields[] = 'role';
+        $changeText = $changedFields === [] ? 'profile details' : implode(', ', $changedFields);
+
         ActivityLogger::log(
             $actor,
             $employee->department_id,
             'employee.updated',
-            ($actor->profile?->first_name ?? $actor->email).' updated '.$employee->first_name.' '.$employee->last_name,
+            ($actor->profile?->first_name ?? $actor->email).' updated '.$employee->first_name.' '.$employee->last_name.' — changed '.$changeText,
             EmployeeProfile::class,
             $employee->id,
             [
+                'subject_name' => trim($oldFirstName.' '.$oldLastName),
+                'old_first_name' => $oldFirstName,
+                'new_first_name' => $employee->first_name,
+                'old_last_name' => $oldLastName,
+                'new_last_name' => $employee->last_name,
+                'old_job_title' => $oldJobTitle,
+                'new_job_title' => $employee->job_title,
+                'old_phone' => $oldPhone,
+                'new_phone' => $employee->phone,
+                'old_is_active' => $oldIsActive,
+                'new_is_active' => $employee->user?->is_active,
                 'old_department_id' => $oldDepartmentId,
                 'new_department_id' => $employee->department_id,
                 'old_role' => $oldRole,

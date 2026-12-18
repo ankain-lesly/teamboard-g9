@@ -373,5 +373,27 @@ class TeamBoardSeeder extends Seeder
                 'created_at' => now()->subHours(2),
             ],
         );
+
+        $zoe = User::query()->where('email', 'zoe.adams@teamboard.test')->first();
+        $supportDepartment = $departments['Customer Support'];
+        ActivityLog::query()->firstOrCreate(
+            ['summary' => 'Alex Morgan updated Zoe Adams — changed job title, status'],
+            [
+                'actor_id' => $admin?->id,
+                'department_id' => $supportDepartment->id,
+                'action' => 'employee.updated',
+                'subject_type' => 'EmployeeProfile',
+                'subject_id' => $zoe?->profile?->id,
+                'metadata' => [
+                    'old_job_title' => 'Support Specialist',
+                    'new_job_title' => 'Senior Support Specialist',
+                    'old_is_active' => true,
+                    'new_is_active' => true,
+                    'old_role' => 'employee',
+                    'new_role' => 'employee',
+                ],
+                'created_at' => now()->subMinutes(12),
+            ],
+        );
     }
 }
