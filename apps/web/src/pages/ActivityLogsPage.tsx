@@ -3,6 +3,7 @@ import {
   Building2,
   ChevronLeft,
   ChevronRight,
+  Download,
   History,
   Search,
   ShieldCheck,
@@ -19,9 +20,13 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useActivityLogsQuery } from '@/lib/api/activityLogs.api';
+import {
+  exportActivityLogsCsv,
+  useActivityLogsQuery,
+} from '@/lib/api/activityLogs.api';
 import { useDepartmentsQuery } from '@/lib/api/departments.api';
 import { usePermissions } from '../stores/useSessionStore';
+import { useUiStore } from '../stores/useUiStore';
 
 const ACTION_OPTIONS = [
   { value: 'all', label: 'All actions' },
@@ -138,10 +143,12 @@ function getChangedMetadata(metadata: Record<string, unknown> | null) {
 
 export function ActivityLogsPage() {
   const { isAdmin } = usePermissions();
+  const showToast = useUiStore((state) => state.showToast);
   const [departmentId, setDepartmentId] = useState('all');
   const [action, setAction] = useState('all');
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
+  const [isExporting, setIsExporting] = useState(false);
   const departmentsQuery = useDepartmentsQuery();
   const departments = departmentsQuery.data?.data ?? [];
   const logsQuery = useActivityLogsQuery({
@@ -151,6 +158,31 @@ export function ActivityLogsPage() {
     page,
     perPage: 20,
   });
+
+  async function handleExport() {
+    setIsExporting(true);
+    try {
+      const count = await exportActivityLogsCsv({
+        departmentId: isAdmin ? departmentId : undefined,
+        action,
+        search,
+      });
+      showToast(
+        count === 1
+          ? 'Exported 1 activity log'
+          : `Exported ${count} activity logs`
+      );
+    } catch (error) {
+      showToast(
+        error instanceof Error
+          ? error.message
+          : 'Unable to export activity logs.',
+        'info'
+      );
+    } finally {
+      setIsExporting(false);
+    }
+  }
 
   return (
     <div
@@ -169,10 +201,22 @@ export function ActivityLogsPage() {
             A chronological record of major workspace changes.
           </p>
         </div>
-        <span className="inline-flex w-fit items-center gap-1.5 rounded-full border border-[var(--border-card)] bg-[var(--bg-card)] px-3 py-1.5 text-[10px] font-semibold text-[var(--text-secondary)]">
-          <ShieldCheck className="h-3.5 w-3.5 text-emerald-500" />
-          {isAdmin ? 'Admin · All departments' : 'Department scoped'}
-        </span>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="inline-flex w-fit items-center gap-1.5 rounded-full border border-[var(--border-card)] bg-[var(--bg-card)] px-3 py-1.5 text-[10px] font-semibold text-[var(--text-secondary)]">
+            <ShieldCheck className="h-3.5 w-3.5 text-emerald-500" />
+            {isAdmin ? 'Admin · All departments' : 'Department scoped'}
+          </span>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={isExporting}
+            onClick={handleExport}
+            className="h-9 rounded-full border-[var(--border-card)] bg-[var(--bg-card)] px-3 text-xs"
+          >
+            <Download className="h-3.5 w-3.5" />
+            {isExporting ? 'Exporting...' : 'Export CSV'}
+          </Button>
+        </div>
       </header>
 
       <section

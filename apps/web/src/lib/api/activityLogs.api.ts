@@ -47,6 +47,84 @@ interface ApiActivityLog {
 
 export const ACTIVITY_LOGS_QUERY_KEY = ['activity-logs'] as const;
 
+function escapeCsvValue(value: unknown): string {
+  let text = value === null || value === undefined ? '' : String(value);
+  if (/^[=+\-@]/.test(text)) text = `'${text}`;
+  return `"${text.replace(/"/g, '""')}"`;
+}
+
+function formatMetadata(metadata: Record<string, unknown> | null): string {
+  if (!metadata) return '';
+  return Object.entries(metadata)
+    .filter(([, value]) => value !== null)
+    .map(([key, value]) => `${key}: ${String(value)}`)
+    .join('; ');
+}
+
+export async function exportActivityLogsCsv(
+  filters: Omit<ActivityLogFilters, 'page' | 'perPage'> = {}
+): Promise<number> {
+  const rows: ApiActivityLog[] = [];
+  let page = 1;
+  let totalPages = 1;
+
+  do {
+    const response = await apiRequest<LaravelPaginatedResponse<ApiActivityLog>>(
+      '/activity-logs',
+      {
+        query: {
+          department_id: filters.departmentId,
+          action: filters.action,
+          search: filters.search?.trim() || undefined,
+          page,
+          per_page: 100,
+        },
+      }
+    );
+    rows.push(...response.data);
+    totalPages = response.meta.last_page;
+    page += 1;
+  } while (page <= totalPages);
+
+  const headers = [
+    'Timestamp',
+    'Actor',
+    'Actor Email',
+    'Department',
+    'Action',
+    'Summary',
+    'Subject Type',
+    'Subject ID',
+    'Metadata',
+  ];
+  const csvRows = rows.map((log) =>
+    [
+      log.created_at,
+      log.actor?.full_name ?? 'System',
+      log.actor?.email ?? '',
+      log.department?.name ?? 'Company-wide',
+      log.action,
+      log.summary,
+      log.subject_type ?? '',
+      log.subject_id ?? '',
+      formatMetadata(log.metadata),
+    ].map(escapeCsvValue).join(',')
+  );
+  const csv = `\uFEFF${headers.map(escapeCsvValue).join(',')}\r\n${csvRows.join('\r\n')}`;
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  const date = new Date().toISOString().slice(0, 10);
+  anchor.href = url;
+  anchor.download = `teamboard-activity-logs-${date}.csv`;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  URL.revokeObjectURL(url);
+
+  return rows.length;
+}
+
 export function useActivityLogsQuery(filters: ActivityLogFilters = {}) {
   return useQuery({
     queryKey: [...ACTIVITY_LOGS_QUERY_KEY, filters],
