@@ -58,6 +58,12 @@ jobs:
             echo "::error::Missing APP_KEY secret in the 'production' GitHub environment."
             exit 1
           fi
+          # Use Neon's direct (non-pooler) endpoint for migrations to avoid PgBouncer cached-plan errors
+          DIRECT_URL="${DATABASE_URL/-pooler./.}"
+          if [ "$DIRECT_URL" != "$DATABASE_URL" ]; then
+            echo "::add-mask::$DIRECT_URL"
+            echo "DATABASE_URL=$DIRECT_URL" >> "$GITHUB_ENV"
+          fi
 
       - name: Setup PHP 8.4
         uses: shivammathur/setup-php@v2
