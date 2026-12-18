@@ -50,6 +50,7 @@ jobs:
       DB_CONNECTION: pgsql
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
       DB_SSLMODE: require
+      PGSSLROOTCERT: system
 
     steps:
       - name: Verify confirmation & resolve seeder class
