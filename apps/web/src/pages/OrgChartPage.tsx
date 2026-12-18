@@ -90,24 +90,42 @@ function PersonButton({
   person,
   onSelect,
   highlighted = false,
+  departmentHead = false,
 }: {
   person: ChartPerson;
   onSelect: () => void;
   highlighted?: boolean;
+  departmentHead?: boolean;
 }) {
   return (
     <button
       type="button"
       onClick={onSelect}
-      className={`flex min-w-0 items-center gap-3 rounded-xl border p-3 text-left transition-colors hover:border-[var(--accent-blue)]/50 ${
-        highlighted
-          ? 'border-amber-400/40 bg-amber-400/5'
-          : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)]'
-      }`}
+      className={
+        departmentHead
+          ? 'group flex min-w-0 w-full items-center gap-3 rounded-xl px-1 py-1.5 text-left transition-colors hover:bg-[var(--bg-elevated)]'
+          : `flex min-w-0 items-center gap-3 rounded-xl border p-3 text-left transition-colors hover:border-[var(--accent-blue)]/50 ${
+              highlighted
+                ? 'border-amber-400/40 bg-amber-400/5'
+                : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)]'
+            }`
+      }
     >
-      <Avatar className="h-10 w-10 shrink-0">
+      <Avatar
+        className={
+          departmentHead
+            ? 'h-11 w-11 shrink-0 ring-2 ring-amber-400/40 ring-offset-2 ring-offset-[var(--bg-card)]'
+            : 'h-10 w-10 shrink-0'
+        }
+      >
         <AvatarImage src={person.avatarUrl ?? undefined} alt={person.fullName} />
-        <AvatarFallback className="bg-[var(--accent-blue)] text-[10px] font-semibold text-white">
+        <AvatarFallback
+          className={
+            departmentHead
+              ? 'bg-amber-500 text-[11px] font-semibold text-slate-950'
+              : 'bg-[var(--accent-blue)] text-[10px] font-semibold text-white'
+          }
+        >
           {getInitials(person.fullName)}
         </AvatarFallback>
       </Avatar>
@@ -116,14 +134,24 @@ function PersonButton({
           {person.fullName}
         </span>
         <span className="mt-0.5 block truncate text-[10px] text-[var(--text-secondary)]">
-          {person.jobTitle || roleLabel(person.role)}
+          {departmentHead
+            ? `${person.jobTitle || 'Department Head'} · Department Head`
+            : person.jobTitle || roleLabel(person.role)}
         </span>
         <span className="mt-0.5 block truncate text-[10px] text-[var(--text-muted)]">
           {person.email}
         </span>
       </span>
       {highlighted && (
-        <Crown className="h-3.5 w-3.5 shrink-0 text-amber-500" />
+        <span
+          className={
+            departmentHead
+              ? 'flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-amber-400/15 text-amber-500'
+              : 'shrink-0'
+          }
+        >
+          <Crown className="h-3.5 w-3.5" />
+        </span>
       )}
     </button>
   );
@@ -408,15 +436,16 @@ export function OrgChartPage() {
                         {department.description ?? 'Team department'}
                       </p>
 
-                      <div className="mt-3 rounded-2xl border border-amber-400/25 bg-amber-400/5 p-3">
-                        <p className="mb-2 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wide text-amber-600 dark:text-amber-400">
+                      <div className="mt-4 border-t border-[var(--border-subtle)] pt-3">
+                        <div className="mb-1 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wide text-amber-600 dark:text-amber-400">
                           <Crown className="h-3 w-3" />
                           Department Head
-                        </p>
+                        </div>
                         {headPerson ? (
                           <PersonButton
                             person={headPerson}
                             highlighted
+                            departmentHead
                             onSelect={() => setSelectedPerson(headPerson)}
                           />
                         ) : (
