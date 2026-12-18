@@ -1,0 +1,97 @@
+name: Database Migrations
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "apps/api/database/migrations/**"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Preview SQL with --pretend without applying migrations"
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: read
+
+# Share a single non-canceling lock across DB workflows so migrations and seeds
+# never race or get terminated mid-DDL.
+concurrency:
+  group: production-db-ops
+  cancel-in-progress: false
+
+jobs:
+  migrate:
+    name: Run Laravel Migrations (Production)
+    runs-on: ubuntu-latest
+    # Enforce main-only execution even for manual workflow_dispatch runs so
+    # unreviewed feature branches can never mutate production schema or read DB secrets.
+    if: github.ref == 'refs/heads/main'
+    environment: production
+    defaults:
+      run:
+        working-directory: apps/api
+
+    env:
+      APP_ENV: production
+      APP_DEBUG: "false"
+      APP_KEY: ${{ secrets.APP_KEY }}
+      DB_CONNECTION: pgsql
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      DB_SSLMODE: require
+
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+
+      - name: Validate required secrets
+        run: |
+          if [ -z "$DATABASE_URL" ]; then
+            echo "::error::Missing DATABASE_URL secret in the 'production' GitHub environment."
+            exit 1
+          fi
+          if [ -z "$APP_KEY" ]; then
+            echo "::error::Missing APP_KEY secret in the 'production' GitHub environment."
+            exit 1
+          fi
+
+      - name: Setup PHP 8.4
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.4"
+          extensions: pdo_pgsql, pgsql, mbstring, bcmath, ctype, json, tokenizer
+          coverage: none
+
+      - name: Cache Composer dependencies
+        uses: actions/cache@v4
+        with:
+          path: apps/api/vendor
+          key: composer-prod-${{ runner.os }}-${{ hashFiles('apps/api/composer.lock') }}
+          restore-keys: |
+            composer-prod-${{ runner.os }}-
+
+      - name: Install Composer dependencies
+        run: |
+          composer install \
+            --no-dev \
+            --no-interaction \
+            --prefer-dist \
+            --optimize-autoloader
+
+      - name: Check migration status (before)
+        run: php artisan migrate:status --no-ansi
+
+      - name: Preview migrations (dry run)
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+        run: php artisan migrate --pretend --force --no-ansi
+
+      - name: Apply migrations
+        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.dry_run) }}
+        run: php artisan migrate --force --no-ansi
+
+      - name: Check migration status (after)
+        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.dry_run) }}
+        run: php artisan migrate:status --no-ansi

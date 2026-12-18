@@ -1,0 +1,129 @@
+name: Database Seeding
+
+on:
+  workflow_dispatch:
+    inputs:
+      seeder:
+        description: "Seeder class to run (select 'Custom' to specify any new seeder below)"
+        type: choice
+        required: true
+        default: DatabaseSeeder
+        options:
+          - DatabaseSeeder
+          - TeamBoardSeeder
+          - AdminUserSeeder
+          - Custom
+      custom_seeder:
+        description: "Custom seeder class name when 'Custom' is selected (e.g. RolesSeeder)"
+        type: string
+        required: false
+        default: ""
+      confirm:
+        description: "Type SEED to confirm running this seeder against the production database"
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+# Share the same non-canceling lock with db-migrate.yml so seeding never
+# overlaps with an in-progress schema migration.
+concurrency:
+  group: production-db-ops
+  cancel-in-progress: false
+
+jobs:
+  seed:
+    name: Run Laravel Seeder (Production)
+    runs-on: ubuntu-latest
+    # Strictly enforce main-only execution so unmerged branches cannot seed production.
+    if: github.ref == 'refs/heads/main'
+    environment: production
+    defaults:
+      run:
+        working-directory: apps/api
+
+    env:
+      APP_ENV: production
+      APP_DEBUG: "false"
+      APP_KEY: ${{ secrets.APP_KEY }}
+      DB_CONNECTION: pgsql
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      DB_SSLMODE: require
+
+    steps:
+      - name: Verify confirmation & resolve seeder class
+        id: resolve
+        shell: bash
+        working-directory: .
+        env:
+          INPUT_CONFIRM: ${{ inputs.confirm }}
+          INPUT_SEEDER: ${{ inputs.seeder }}
+          INPUT_CUSTOM_SEEDER: ${{ inputs.custom_seeder }}
+        run: |
+          if [ "$INPUT_CONFIRM" != "SEED" ]; then
+            echo "::error::Confirmation failed. You must type 'SEED' exactly to run production seeding."
+            exit 1
+          fi
+
+          if [ "$INPUT_SEEDER" = "Custom" ]; then
+            TARGET="$INPUT_CUSTOM_SEEDER"
+          else
+            TARGET="$INPUT_SEEDER"
+          fi
+
+          if [ -z "$TARGET" ]; then
+            echo "::error::No seeder class specified. Provide 'custom_seeder' when 'Custom' is selected."
+            exit 1
+          fi
+
+          if ! [[ "$TARGET" =~ ^[A-Za-z0-9_\\]+$ ]]; then
+            echo "::error::Invalid seeder class name '$TARGET'."
+            exit 1
+          fi
+
+          echo "class=$TARGET" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout main
+        uses: actions/checkout@v4
+
+      - name: Validate required secrets
+        run: |
+          if [ -z "$DATABASE_URL" ]; then
+            echo "::error::Missing DATABASE_URL secret in the 'production' GitHub environment."
+            exit 1
+          fi
+          if [ -z "$APP_KEY" ]; then
+            echo "::error::Missing APP_KEY secret in the 'production' GitHub environment."
+            exit 1
+          fi
+
+      - name: Setup PHP 8.4
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.4"
+          extensions: pdo_pgsql, pgsql, mbstring, bcmath, ctype, json, tokenizer
+          coverage: none
+
+      - name: Cache Composer dependencies
+        uses: actions/cache@v4
+        with:
+          path: apps/api/vendor
+          key: composer-prod-${{ runner.os }}-${{ hashFiles('apps/api/composer.lock') }}
+          restore-keys: |
+            composer-prod-${{ runner.os }}-
+
+      - name: Install Composer dependencies
+        run: |
+          composer install \
+            --no-dev \
+            --no-interaction \
+            --prefer-dist \
+            --optimize-autoloader
+
+      - name: Run database seeder
+        env:
+          SEEDER_CLASS: ${{ steps.resolve.outputs.class }}
+        run: |
+          echo "Running seeder: $SEEDER_CLASS"
+          php artisan db:seed --class="$SEEDER_CLASS" --force --no-ansi
