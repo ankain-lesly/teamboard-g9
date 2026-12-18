@@ -68,6 +68,18 @@ export function ProfileMenuContent({
       }`.toUpperCase()
     : 'TB';
   const roleLabel = ROLE_LABELS[currentUser.role];
+  const canSwitchRoles =
+    currentUser.canSwitchRoles ||
+    currentUser.role === Role.ADMIN ||
+    currentUser.role === Role.EMPLOYEE;
+  const switchableRoles =
+    (currentUser.switchableRoles?.length ?? 0) > 0
+      ? currentUser.switchableRoles
+      : currentUser.role === Role.ADMIN
+        ? [Role.ADMIN, Role.EMPLOYEE, Role.VIEWER]
+        : currentUser.role === Role.EMPLOYEE
+          ? [Role.EMPLOYEE, Role.VIEWER]
+          : [];
 
   function handleRoleChange(nextRole: string) {
     if (
@@ -154,6 +166,7 @@ export function ProfileMenuContent({
           <span>Quick Search</span>
         </DropdownMenuItem>
 
+        {canSwitchRoles && switchableRoles.length > 0 && (
         <DropdownMenuSub>
           <DropdownMenuSubTrigger className="rounded-xl px-2.5 py-2 text-xs font-medium">
             <ShieldCheck className="h-3.5 w-3.5 text-[var(--text-secondary)]" />
@@ -164,27 +177,34 @@ export function ProfileMenuContent({
               value={currentUser.role}
               onValueChange={handleRoleChange}
             >
-              <DropdownMenuRadioItem
-                value={Role.ADMIN}
-                className="rounded-lg text-xs"
-              >
-                Admin (Full Access)
-              </DropdownMenuRadioItem>
-              <DropdownMenuRadioItem
-                value={Role.EMPLOYEE}
-                className="rounded-lg text-xs"
-              >
-                Employee (Standard)
-              </DropdownMenuRadioItem>
-              <DropdownMenuRadioItem
-                value={Role.VIEWER}
-                className="rounded-lg text-xs"
-              >
-                Viewer (Read Only)
-              </DropdownMenuRadioItem>
+              {switchableRoles.includes(Role.ADMIN) && (
+                <DropdownMenuRadioItem
+                  value={Role.ADMIN}
+                  className="rounded-lg text-xs"
+                >
+                  Admin (Full Access)
+                </DropdownMenuRadioItem>
+              )}
+              {switchableRoles.includes(Role.EMPLOYEE) && (
+                <DropdownMenuRadioItem
+                  value={Role.EMPLOYEE}
+                  className="rounded-lg text-xs"
+                >
+                  Employee (Standard)
+                </DropdownMenuRadioItem>
+              )}
+              {switchableRoles.includes(Role.VIEWER) && (
+                <DropdownMenuRadioItem
+                  value={Role.VIEWER}
+                  className="rounded-lg text-xs"
+                >
+                  Viewer (Read Only)
+                </DropdownMenuRadioItem>
+              )}
             </DropdownMenuRadioGroup>
           </DropdownMenuSubContent>
         </DropdownMenuSub>
+        )}
 
         <DropdownMenuItem
           onClick={() => {

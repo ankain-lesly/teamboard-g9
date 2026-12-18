@@ -14,6 +14,8 @@ const EMPTY_AUTH_USER: AuthUser = {
   profile: null,
   canCreateEvents: false,
   isDepartmentHead: false,
+  canSwitchRoles: false,
+  switchableRoles: [],
 };
 
 interface PersistedSession {
@@ -95,12 +97,39 @@ export const useSessionStore = create<SessionState>((set) => ({
     }),
   switchRole: (role) =>
     set((state) => {
+      const canSwitchRoles =
+        state.currentUser.canSwitchRoles ||
+        state.currentUser.role === Role.ADMIN ||
+        state.currentUser.role === Role.EMPLOYEE;
+      const baseSwitchableRoles =
+        (state.currentUser.switchableRoles?.length ?? 0) > 0
+          ? state.currentUser.switchableRoles
+          : state.currentUser.role === Role.ADMIN
+            ? [Role.ADMIN, Role.EMPLOYEE, Role.VIEWER]
+            : state.currentUser.role === Role.EMPLOYEE
+              ? [Role.EMPLOYEE, Role.VIEWER]
+              : [];
+      const allowedRoles =
+        canSwitchRoles ? baseSwitchableRoles : [state.currentUser.role];
+      if (!allowedRoles.includes(role)) return state;
+
+      const switchableRoles =
+        baseSwitchableRoles.length > 0
+          ? baseSwitchableRoles
+          : role === Role.ADMIN
+            ? [Role.ADMIN, Role.EMPLOYEE, Role.VIEWER]
+            : role === Role.EMPLOYEE
+              ? [Role.EMPLOYEE, Role.VIEWER]
+              : [];
+
       const nextUser: AuthUser = {
         ...state.currentUser,
         role,
         canCreateEvents:
           role === Role.ADMIN ||
           (role === Role.EMPLOYEE && state.currentUser.isDepartmentHead),
+        canSwitchRoles,
+        switchableRoles,
         profile: state.currentUser.profile
           ? {
               ...state.currentUser.profile,

@@ -31,6 +31,14 @@ class UserResource extends JsonResource
                 $request->is('api/v1/auth/*'),
                 fn (): bool => $user->isDepartmentHead(),
             ),
+            'can_switch_roles' => $this->when(
+                $request->is('api/v1/auth/*'),
+                fn (): bool => $user->canSwitchRoles(),
+            ),
+            'switchable_roles' => $this->when(
+                $request->is('api/v1/auth/*'),
+                fn (): array => $user->switchableRoles(),
+            ),
         ];
     }
 }

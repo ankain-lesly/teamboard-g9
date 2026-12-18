@@ -154,12 +154,9 @@ class EventController extends Controller
     private function eventQuery(User $user): Builder
     {
         return Event::query()
-            ->with(['department', 'creator.profile'])
+            ->with(['department', 'creator.profile', 'attendees.profile'])
             ->withCount([
                 'attendees as attendees_count' => fn ($query) => $query->where('event_rsvps.status', 'going'),
-            ])
-            ->with([
-                'attendees' => fn ($query) => $query->where('users.id', $user->id),
             ]);
     }
 
@@ -170,8 +167,6 @@ class EventController extends Controller
         $event->loadCount([
             'attendees as attendees_count' => fn ($query) => $query->where('event_rsvps.status', 'going'),
         ]);
-        $event->load([
-            'attendees' => fn ($query) => $query->where('users.id', $user->id),
-        ]);
+        $event->load(['attendees.profile']);
     }
 }

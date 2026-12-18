@@ -3,6 +3,8 @@ import {
   CalendarDays,
   ChevronLeft,
   ChevronRight,
+  ChevronDown,
+  ChevronUp,
   Clock3,
   Loader2,
   MapPin,
@@ -71,6 +73,9 @@ export function EventsPage() {
   const [page, setPage] = useState(1);
   const [createOpen, setCreateOpen] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [expandedAttendees, setExpandedAttendees] = useState<Set<string>>(
+    new Set()
+  );
 
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
@@ -161,6 +166,15 @@ export function EventsPage() {
         },
       }
     );
+  }
+
+  function toggleAttendees(eventId: string) {
+    setExpandedAttendees((current) => {
+      const next = new Set(current);
+      if (next.has(eventId)) next.delete(eventId);
+      else next.add(eventId);
+      return next;
+    });
   }
 
   function handleDelete(event: CompanyEvent) {
@@ -327,6 +341,7 @@ export function EventsPage() {
           {events.map((event) => {
             const date = formatEventDate(event.startsAt);
             const canDelete = event.canManage;
+            const attendeesExpanded = expandedAttendees.has(event.id);
 
             return (
               <article
@@ -395,22 +410,79 @@ export function EventsPage() {
                       <span>attending</span>
                       <span className="truncate">· {event.creator.fullName}</span>
                     </div>
-                    {!isViewer && (
-                      <Button
-                        type="button"
-                        variant={event.isGoing ? 'secondary' : 'outline'}
-                        size="sm"
-                        disabled={rsvpMutation.isPending}
-                        onClick={() => handleRsvp(event)}
-                        className="rounded-full text-[11px]"
-                      >
-                        {rsvpMutation.isPending && (
-                          <Loader2 className="mr-1 h-3 w-3 animate-spin" />
-                        )}
-                        {event.isGoing ? 'Cancel RSVP' : 'Going'}
-                      </Button>
-                    )}
+                    <div className="flex items-center gap-2">
+                      {event.canViewAttendees && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => toggleAttendees(event.id)}
+                          className="h-7 rounded-full px-2 text-[11px]"
+                        >
+                          <Users className="h-3 w-3" />
+                          Attendees
+                          {attendeesExpanded ? (
+                            <ChevronUp className="h-3 w-3" />
+                          ) : (
+                            <ChevronDown className="h-3 w-3" />
+                          )}
+                        </Button>
+                      )}
+                      {!isViewer && (
+                        <Button
+                          type="button"
+                          variant={event.isGoing ? 'secondary' : 'outline'}
+                          size="sm"
+                          disabled={rsvpMutation.isPending}
+                          onClick={() => handleRsvp(event)}
+                          className="rounded-full text-[11px]"
+                        >
+                          {rsvpMutation.isPending && (
+                            <Loader2 className="mr-1 h-3 w-3 animate-spin" />
+                          )}
+                          {event.isGoing ? 'Cancel RSVP' : 'Going'}
+                        </Button>
+                      )}
+                    </div>
                   </div>
+                  {attendeesExpanded && event.canViewAttendees && (
+                    <div className="mt-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3">
+                      <div className="mb-2 flex items-center justify-between">
+                        <p className="text-[10px] font-semibold uppercase tracking-wide text-[var(--text-muted)]">
+                          Going
+                        </p>
+                        <span className="text-[10px] tabular-nums text-[var(--text-muted)]">
+                          {event.attendees.length}
+                        </span>
+                      </div>
+                      {event.attendees.length > 0 ? (
+                        <ul className="grid gap-1.5 sm:grid-cols-2">
+                          {event.attendees.map((attendee) => (
+                            <li
+                              key={attendee.id}
+                              className="flex min-w-0 items-center justify-between gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-card)] px-2.5 py-2"
+                            >
+                              <div className="min-w-0">
+                                <p className="truncate text-[11px] font-semibold text-[var(--text-primary)]">
+                                  {attendee.fullName}
+                                </p>
+                                <p className="truncate text-[9.5px] text-[var(--text-muted)]">
+                                  {attendee.email}
+                                </p>
+                              </div>
+                              <span className="shrink-0 rounded-full bg-emerald-400/10 px-1.5 py-0.5 text-[9px] font-semibold text-emerald-700 dark:text-emerald-400">
+                                Going
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <p className="text-[11px] text-[var(--text-muted)]">
+                          No attendees have marked themselves as going.
+                        </p>
+                      )}
+                    </div>
+                  )}
                 </div>
               </article>
             );

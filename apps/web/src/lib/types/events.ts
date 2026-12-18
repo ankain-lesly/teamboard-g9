@@ -14,6 +14,14 @@ export interface EventCreator {
   email: string;
 }
 
+export interface EventAttendee {
+  id: string;
+  fullName: string;
+  email: string;
+  avatarUrl: string | null;
+  status: EventRsvpStatus;
+}
+
 export interface CompanyEvent {
   id: string;
   title: string;
@@ -27,6 +35,8 @@ export interface CompanyEvent {
   attendeesCount: number;
   isGoing: boolean;
   canManage: boolean;
+  canViewAttendees: boolean;
+  attendees: EventAttendee[];
 }
 
 export interface EventQueryParams {

@@ -58,6 +58,8 @@ export interface ApiUser {
   is_active?: boolean;
   can_create_events?: boolean;
   is_department_head?: boolean;
+  can_switch_roles?: boolean;
+  switchable_roles?: string[];
   created_at?: string;
   updated_at?: string;
   profile?: ApiEmployeeProfile | null;
@@ -123,6 +125,14 @@ export interface ApiEvent {
   attendees_count?: number;
   is_going?: boolean;
   can_manage?: boolean;
+  can_view_attendees?: boolean;
+  attendees?: Array<{
+    id: string;
+    full_name: string;
+    email: string;
+    avatar_url?: string | null;
+    status: 'going' | 'not_going';
+  }>;
   created_at?: string;
   updated_at?: string;
 }
@@ -253,11 +263,19 @@ export function mapEmployee(
 
 export function mapAuthUser(raw: ApiUser): AuthUser {
   const publicUser = mapPublicUser(raw);
+  const switchableRoles = (raw.switchable_roles ?? [])
+    .map((role) => mapRoleFromApi(role))
+    .filter((role, index, roles) => roles.indexOf(role) === index);
+  const canSwitchRoles =
+    raw.can_switch_roles ?? publicUser.role === Role.ADMIN;
+
   return {
     ...publicUser,
     canCreateEvents:
       raw.can_create_events ?? publicUser.role === Role.ADMIN,
     isDepartmentHead: raw.is_department_head ?? false,
+    canSwitchRoles,
+    switchableRoles,
     profile: raw.profile ? mapEmployee(raw.profile, raw) : null,
   };
 }
@@ -337,6 +355,14 @@ export function mapEvent(raw: ApiEvent): CompanyEvent {
     attendeesCount: raw.attendees_count ?? 0,
     isGoing: raw.is_going ?? false,
     canManage: raw.can_manage ?? false,
+    canViewAttendees: raw.can_view_attendees ?? false,
+    attendees: (raw.attendees ?? []).map((attendee) => ({
+      id: attendee.id,
+      fullName: attendee.full_name,
+      email: attendee.email,
+      avatarUrl: attendee.avatar_url ?? null,
+      status: attendee.status,
+    })),
   };
 }
 
