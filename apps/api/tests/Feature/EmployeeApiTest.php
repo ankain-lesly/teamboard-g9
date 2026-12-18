@@ -167,6 +167,40 @@ class EmployeeApiTest extends TestCase
             ->assertForbidden();
     }
 
+    public function test_department_head_can_manage_only_own_department_employees(): void
+    {
+        $head = User::factory()->create();
+        $otherHead = User::factory()->create();
+        $headDepartment = Department::factory()->create(['head_id' => $head->id]);
+        $otherDepartment = Department::factory()->create(['head_id' => $otherHead->id]);
+        $ownProfile = EmployeeProfile::factory()->create([
+            'department_id' => $headDepartment->id,
+        ]);
+        $otherProfile = EmployeeProfile::factory()->create([
+            'department_id' => $otherDepartment->id,
+        ]);
+
+        $this->putJson("/api/v1/employees/{$ownProfile->id}", [
+            'job_title' => 'Department Lead',
+            'role' => UserRole::EMPLOYEE->value,
+        ], $this->authHeaders($head))
+            ->assertOk()
+            ->assertJsonPath('data.job_title', 'Department Lead');
+
+        $this->putJson("/api/v1/employees/{$ownProfile->id}", [
+            'role' => UserRole::ADMIN->value,
+        ], $this->authHeaders($head))
+            ->assertForbidden();
+
+        $this->putJson("/api/v1/employees/{$otherProfile->id}", [
+            'job_title' => 'Blocked',
+        ], $this->authHeaders($head))
+            ->assertForbidden();
+
+        $this->deleteJson("/api/v1/employees/{$otherProfile->id}", [], $this->authHeaders($head))
+            ->assertForbidden();
+    }
+
     public function test_viewer_has_read_only_access_to_employee_directory(): void
     {
         $viewer = User::factory()->viewer()->create();

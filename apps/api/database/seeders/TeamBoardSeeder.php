@@ -8,6 +8,7 @@ use App\Models\Department;
 use App\Models\Document;
 use App\Models\DocumentCategory;
 use App\Models\EmployeeProfile;
+use App\Models\Feedback;
 use App\Models\User;
 use Illuminate\Database\Seeder;
 
@@ -228,5 +229,87 @@ class TeamBoardSeeder extends Seeder
                 'uploaded_by_id' => $employee->id,
             ],
         );
+
+        $announcementSeeds = [
+            ['title' => 'Human Resources Town Hall', 'content' => 'Join HR for benefits, wellbeing, and culture updates.', 'department_id' => $departments['Human Resources']->id, 'is_pinned' => false],
+            ['title' => 'Design Critique Week', 'content' => 'Product teams will share prototypes and exchange feedback throughout the week.', 'department_id' => $departments['Design']->id, 'is_pinned' => false],
+            ['title' => 'Sales Pipeline Review', 'content' => 'Quarterly pipeline priorities and account strategy will be reviewed Friday.', 'department_id' => $departments['Sales']->id, 'is_pinned' => false],
+            ['title' => 'Marketing Campaign Launch', 'content' => 'The spring campaign launches across supported channels this month.', 'department_id' => $departments['Marketing']->id, 'is_pinned' => true],
+            ['title' => 'Finance Close Reminder', 'content' => 'Please submit expense and accrual records before the monthly close deadline.', 'department_id' => $departments['Finance']->id, 'is_pinned' => false],
+            ['title' => 'Support Service Update', 'content' => 'New triage coverage and escalation schedules are now in effect.', 'department_id' => $departments['Customer Support']->id, 'is_pinned' => false],
+            ['title' => 'Operations Safety Notice', 'content' => 'Review the updated office and visitor safety procedures.', 'department_id' => $departments['Operations']->id, 'is_pinned' => false],
+        ];
+
+        foreach ($announcementSeeds as $seed) {
+            Announcement::query()->firstOrCreate(
+                ['title' => $seed['title']],
+                [
+                    ...$seed,
+                    'author_id' => $seed['department_id'] === $departments['Engineering']->id
+                        ? $employee->id
+                        : $author->id,
+                ],
+            );
+        }
+
+        $documentSeeds = [
+            ['title' => 'Engineering Architecture Guidelines', 'file_name' => 'engineering-architecture.pdf', 'mime_type' => 'application/pdf', 'file_size' => 734_003, 'category' => 'Guides', 'department' => 'Engineering'],
+            ['title' => 'Benefits and Leave Policy', 'file_name' => 'benefits-policy.pdf', 'mime_type' => 'application/pdf', 'file_size' => 612_000, 'category' => 'Policies', 'department' => 'Human Resources'],
+            ['title' => 'Brand Asset Template', 'file_name' => 'brand-template.pptx', 'mime_type' => 'application/vnd.openxmlformats-officedocument.presentationml.presentation', 'file_size' => 2_048_000, 'category' => 'Templates', 'department' => 'Marketing'],
+            ['title' => 'Design Handoff Checklist', 'file_name' => 'design-handoff.docx', 'mime_type' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'file_size' => 480_000, 'category' => 'Guides', 'department' => 'Design'],
+            ['title' => 'Sales Pricing Workbook', 'file_name' => 'sales-pricing.xlsx', 'mime_type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'file_size' => 920_000, 'category' => 'Templates', 'department' => 'Sales'],
+            ['title' => 'Monthly Finance Report', 'file_name' => 'monthly-finance-report.xlsx', 'mime_type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'file_size' => 1_180_000, 'category' => 'Guides', 'department' => 'Finance'],
+            ['title' => 'Customer Support Escalation Guide', 'file_name' => 'support-escalation.pdf', 'mime_type' => 'application/pdf', 'file_size' => 860_000, 'category' => 'Guides', 'department' => 'Customer Support'],
+            ['title' => 'Office Operations Manual', 'file_name' => 'operations-manual.pdf', 'mime_type' => 'application/pdf', 'file_size' => 1_340_000, 'category' => 'Policies', 'department' => 'Operations'],
+        ];
+
+        foreach ($documentSeeds as $seed) {
+            $head = User::query()
+                ->whereHas('headedDepartments', fn ($query) => $query->where('name', $seed['department']))
+                ->first();
+
+            Document::query()->firstOrCreate(
+                ['title' => $seed['title']],
+                [
+                    'file_name' => $seed['file_name'],
+                    'file_url' => 'https://cdn.teamboard.test/documents/'.$seed['file_name'],
+                    'mime_type' => $seed['mime_type'],
+                    'file_size' => $seed['file_size'],
+                    'category_id' => $categories[$seed['category']]->id,
+                    'uploaded_by_id' => $head?->id ?? $author->id,
+                ],
+            );
+        }
+
+        $feedbackSeeds = [
+            ['category' => 'QUESTION', 'subject' => 'How do I update my benefits?', 'message' => 'I would like a clear place to review benefits and direct enrollment support.'],
+            ['category' => 'BUG', 'subject' => 'Document preview is slow', 'message' => 'Large PDF documents take longer than expected to open from the Documents page.'],
+            ['category' => 'IMPROVEMENT', 'subject' => 'Department calendar filters', 'message' => 'Please add saved department filters to the company calendar.'],
+            ['category' => 'QUESTION', 'subject' => 'New employee onboarding', 'message' => 'Could we include a more detailed checklist for new starters in Engineering?'],
+            ['category' => 'BUG', 'subject' => 'Directory search on mobile', 'message' => 'The directory search field can lose focus after the results refresh.'],
+            ['category' => 'IMPROVEMENT', 'subject' => 'Department head badges', 'message' => 'Department Head badges are useful in Directory. Please make them easier to filter.'],
+            ['category' => 'QUESTION', 'subject' => 'Remote work policy', 'message' => 'Where can I find the most recent hybrid work guidance?'],
+            ['category' => 'BUG', 'subject' => 'Announcement counts', 'message' => 'The notice count can take a moment to refresh after an announcement is removed.'],
+            ['category' => 'IMPROVEMENT', 'subject' => 'Org chart exports', 'message' => 'A printable organization chart would be helpful for quarterly planning.'],
+            ['category' => 'QUESTION', 'subject' => 'Support escalation', 'message' => 'What is the preferred escalation route for high-priority customer cases?'],
+        ];
+
+        $feedbackAuthors = User::query()->whereIn('email', [
+            'employee@teamboard.test',
+            'designer@teamboard.test',
+            'viewer@teamboard.test',
+            'mia.green@teamboard.test',
+            'liam.brown@teamboard.test',
+        ])->get();
+
+        foreach ($feedbackSeeds as $index => $seed) {
+            Feedback::query()->firstOrCreate(
+                ['subject' => $seed['subject']],
+                [
+                    ...$seed,
+                    'submitted_by_id' => $feedbackAuthors[$index % max(1, $feedbackAuthors->count())]->id,
+                ],
+            );
+        }
     }
 }

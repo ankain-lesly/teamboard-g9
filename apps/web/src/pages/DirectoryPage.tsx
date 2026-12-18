@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import {
   Building2,
   Calendar,
+  Crown,
   LayoutGrid,
   List,
   Loader2,
@@ -51,7 +52,7 @@ import {
 import { EmployeeWithRelations, Role } from '@/lib/types';
 import { useIntersectionObserver } from '../hooks/useIntersectionObserver';
 import { useDirectoryFilterStore } from '../stores/usePageFiltersStore';
-import { usePermissions } from '../stores/useSessionStore';
+import { usePermissions, useSessionStore } from '../stores/useSessionStore';
 import { useUiStore } from '../stores/useUiStore';
 
 const ROLE_LABELS: Record<Role, string> = {
@@ -82,7 +83,8 @@ export function DirectoryPage() {
     setViewMode,
     reset,
   } = useDirectoryFilterStore();
-  const { canManageEmployees } = usePermissions();
+  const { canManageEmployees, isAdmin } = usePermissions();
+  const currentUser = useSessionStore((state) => state.currentUser);
   const showToast = useUiStore((s) => s.showToast);
 
   const [selectedEmployeeId, setSelectedEmployeeId] = useState<string | null>(
@@ -144,13 +146,31 @@ export function DirectoryPage() {
     role !== 'ALL' ||
     activeOnly;
 
+  function isDepartmentHead(emp: EmployeeWithRelations) {
+    return emp.department.head?.id === emp.userId;
+  }
+
+  function canManageEmployee(emp: EmployeeWithRelations) {
+    if (isAdmin) return true;
+    return (
+      currentUser.isDepartmentHead &&
+      emp.department.head?.id !== undefined &&
+      emp.department.head.id === currentUser.id &&
+      emp.departmentId === emp.department.id
+    );
+  }
+
   function openCreateDialog() {
     setEditingEmployee(null);
     setFirstName('');
     setLastName('');
     setEmail('');
     setJobTitle('');
-    setFormDeptId(departments[0]?.id ?? 'dept-ops');
+    const headedDepartment =
+      !isAdmin
+        ? departments.find((department) => department.head?.id === currentUser.id)
+        : null;
+    setFormDeptId(headedDepartment?.id ?? departments[0]?.id ?? 'dept-ops');
     setFormRole(Role.EMPLOYEE);
     setPhone('');
     setFormError(null);
@@ -312,7 +332,7 @@ export function DirectoryPage() {
             </button>
           </div>
 
-          {canManageEmployees && (
+          {selectedEmployee && canManageEmployee(selectedEmployee) && (
             <Button
               type="button"
               onClick={openCreateDialog}
@@ -488,7 +508,11 @@ export function DirectoryPage() {
                     <tr
                       key={emp.id}
                       onClick={() => setSelectedEmployeeId(emp.id)}
-                      className="cursor-pointer transition-colors hover:bg-[var(--bg-elevated)]/70"
+                      className={`cursor-pointer transition-colors ${
+                        isDepartmentHead(emp)
+                          ? 'bg-amber-400/5 hover:bg-amber-400/10'
+                          : 'hover:bg-[var(--bg-elevated)]/70'
+                      }`}
                     >
                       <td className="px-5 py-3.5">
                         <div className="flex items-center gap-3 min-w-0">
@@ -505,6 +529,12 @@ export function DirectoryPage() {
                             <p className="truncate font-semibold text-[var(--text-primary)]">
                               {fullName}
                             </p>
+                            {isDepartmentHead(emp) && (
+                              <span className="mt-1 inline-flex items-center gap-1 rounded-full border border-amber-400/30 bg-amber-400/10 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-amber-600 dark:text-amber-400">
+                                <Crown className="h-2.5 w-2.5" />
+                                Department Head
+                              </span>
+                            )}
                             <p className="truncate text-[11px] text-[var(--text-muted)]">
                               {emp.user.email}
                             </p>
@@ -565,7 +595,7 @@ export function DirectoryPage() {
                           >
                             Profile
                           </Button>
-                          {canManageEmployees && (
+                          {canManageEmployee(emp) && (
                             <Button
                               type="button"
                               variant="ghost"
@@ -598,7 +628,11 @@ export function DirectoryPage() {
               <article
                 key={emp.id}
                 onClick={() => setSelectedEmployeeId(emp.id)}
-                className="group cursor-pointer rounded-[20px] border border-[var(--border-card)] bg-[var(--bg-card)] p-5 transition-colors hover:border-[var(--accent-blue)]/50"
+                className={`group cursor-pointer rounded-[20px] border bg-[var(--bg-card)] p-5 transition-colors ${
+                  isDepartmentHead(emp)
+                    ? 'border-amber-400/35 hover:border-amber-400/70'
+                    : 'border-[var(--border-card)] hover:border-[var(--accent-blue)]/50'
+                }`}
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-center gap-3 min-w-0">
@@ -615,6 +649,12 @@ export function DirectoryPage() {
                       <h2 className="truncate font-display text-sm font-semibold text-[var(--text-primary)]">
                         {fullName}
                       </h2>
+                      {isDepartmentHead(emp) && (
+                        <span className="mt-1 inline-flex items-center gap-1 rounded-full border border-amber-400/30 bg-amber-400/10 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-amber-600 dark:text-amber-400">
+                          <Crown className="h-2.5 w-2.5" />
+                          Department Head
+                        </span>
+                      )}
                       <p className="truncate text-xs text-[var(--text-secondary)]">
                         {emp.jobTitle}
                       </p>
@@ -714,6 +754,12 @@ export function DirectoryPage() {
                       {selectedEmployee.jobTitle} ·{' '}
                       {selectedEmployee.department.name}
                     </SheetDescription>
+                    {isDepartmentHead(selectedEmployee) && (
+                      <span className="mt-1.5 inline-flex w-fit items-center gap-1 rounded-full border border-amber-400/30 bg-amber-400/10 px-2 py-1 text-[9px] font-semibold uppercase tracking-wide text-amber-600 dark:text-amber-400">
+                        <Crown className="h-2.5 w-2.5" />
+                        Department Head
+                      </span>
+                    )}
                   </div>
                 </div>
               </SheetHeader>
@@ -818,7 +864,9 @@ export function DirectoryPage() {
             </DialogTitle>
             <DialogDescription className="text-xs text-[var(--text-secondary)]">
               {editingEmployee
-                ? 'Update role, department, or contact details.'
+                ? isAdmin
+                  ? 'Admin can update role, department, and contact details.'
+                  : 'Department Heads can update employees in their own department. They cannot assign Admin access.'
                 : 'Provision a new teammate record in the TeamBoard directory.'}
             </DialogDescription>
           </DialogHeader>
@@ -901,7 +949,14 @@ export function DirectoryPage() {
                   </SelectTrigger>
                   <SelectContent className="rounded-xl border border-[var(--border-card)] bg-[var(--bg-card)] text-xs">
                     {departments.map((d) => (
-                      <SelectItem key={d.id} value={d.id}>
+                      <SelectItem
+                        key={d.id}
+                        value={d.id}
+                        disabled={
+                          !isAdmin &&
+                          d.head?.id !== currentUser.id
+                        }
+                      >
                         {d.name}
                       </SelectItem>
                     ))}
@@ -911,7 +966,7 @@ export function DirectoryPage() {
 
               <div className="space-y-1">
                 <label className="text-[11px] font-medium text-[var(--text-secondary)]">
-                  Access Role
+                  Access Role {isAdmin ? '(Admin can assign)' : '(No Admin access)'}
                 </label>
                 <Select
                   value={formRole}
@@ -929,7 +984,9 @@ export function DirectoryPage() {
                     <SelectValue>{ROLE_LABELS[formRole]}</SelectValue>
                   </SelectTrigger>
                   <SelectContent className="rounded-xl border border-[var(--border-card)] bg-[var(--bg-card)] text-xs">
-                    <SelectItem value={Role.ADMIN}>Admin</SelectItem>
+                    {isAdmin && (
+                      <SelectItem value={Role.ADMIN}>Admin</SelectItem>
+                    )}
                     <SelectItem value={Role.EMPLOYEE}>Employee</SelectItem>
                     <SelectItem value={Role.VIEWER}>Viewer</SelectItem>
                   </SelectContent>

@@ -148,7 +148,9 @@ export function usePermissions() {
         role,
         isAdmin,
         isViewer: role === Role.VIEWER,
-        canManageEmployees: isAdmin,
+        canManageEmployees:
+          isAdmin ||
+          (isEmployee && state.currentUser.isDepartmentHead),
         canManageDepartments: isAdmin,
         canCreateAnnouncement: isAdmin || isEmployee,
         canPinAnnouncement: isAdmin,

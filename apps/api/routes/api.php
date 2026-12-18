@@ -49,10 +49,10 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::apiResource('departments', DepartmentController::class)
             ->only(['index']);
         Route::post('departments', [DepartmentController::class, 'store'])
-            ->middleware('can:employee:manage');
+            ->middleware('can:department:manage');
         Route::patch('departments/{department}', [DepartmentController::class, 'update'])
             ->name('departments.update')
-            ->middleware('can:employee:manage');
+            ->middleware('can:department:manage');
 
         // Announcements
         Route::apiResource('announcements', AnnouncementController::class)

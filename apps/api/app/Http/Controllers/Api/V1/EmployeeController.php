@@ -25,7 +25,7 @@ class EmployeeController extends Controller
         $departmentId = trim((string) $request->query('department_id', ''));
         $role = trim((string) $request->query('role', ''));
 
-        $query = EmployeeProfile::query()->with(['user', 'department']);
+        $query = EmployeeProfile::query()->with(['user', 'department.head.profile']);
 
         if ($departmentId !== '' && $departmentId !== 'all') {
             $query->where('department_id', $departmentId);
@@ -68,6 +68,17 @@ class EmployeeController extends Controller
         $this->authorize('employee:manage');
 
         $validated = $request->validated();
+        $actor = $request->user();
+
+        if (! $actor->hasAdminAccess()) {
+            $headedDepartmentIds = $actor->headedDepartments()->pluck('departments.id');
+            if (! $headedDepartmentIds->contains($validated['department_id'])) {
+                abort(403, 'Department heads can only manage employees in their own department.');
+            }
+            if (($validated['role'] ?? UserRole::EMPLOYEE->value) === UserRole::ADMIN->value) {
+                abort(403, 'Department heads cannot assign administrator access.');
+            }
+        }
 
         $employee = DB::transaction(function () use ($validated): EmployeeProfile {
             $userId = $validated['user_id'] ?? null;
@@ -100,7 +111,7 @@ class EmployeeController extends Controller
             ]);
         });
 
-        $employee->load(['user', 'department']);
+        $employee->load(['user', 'department.head.profile']);
 
         return (new EmployeeResource($employee))
             ->response()
@@ -111,7 +122,7 @@ class EmployeeController extends Controller
     {
         $this->authorize('employee:view');
 
-        $employee->load(['user', 'department']);
+        $employee->load(['user', 'department.head.profile']);
 
         return (new EmployeeResource($employee))
             ->response()
@@ -123,6 +134,25 @@ class EmployeeController extends Controller
         $this->authorize('employee:manage');
 
         $validated = $request->validated();
+        $actor = $request->user();
+
+        if (! $actor->hasAdminAccess()) {
+            $headedDepartmentIds = $actor->headedDepartments()->pluck('departments.id');
+            $currentDepartmentId = $employee->department_id;
+            $targetDepartmentId = $validated['department_id'] ?? $currentDepartmentId;
+
+            if (! $headedDepartmentIds->contains($currentDepartmentId)
+                || ! $headedDepartmentIds->contains($targetDepartmentId)) {
+                abort(403, 'Department heads can only manage employees in their own department.');
+            }
+            if (($validated['role'] ?? $employee->user?->role?->value) === UserRole::ADMIN->value) {
+                abort(403, 'Department heads cannot assign administrator access.');
+            }
+            if (($validated['role'] ?? null) === UserRole::ADMIN->value
+                && $employee->user?->role === UserRole::ADMIN) {
+                abort(403, 'Department heads cannot change administrator access.');
+            }
+        }
 
         DB::transaction(function () use ($employee, $validated): void {
             $profileFields = array_intersect_key($validated, array_flip([
@@ -148,7 +178,7 @@ class EmployeeController extends Controller
             }
         });
 
-        $employee->load(['user', 'department']);
+        $employee->load(['user', 'department.head.profile']);
 
         return (new EmployeeResource($employee))
             ->response()
@@ -158,6 +188,12 @@ class EmployeeController extends Controller
     public function destroy(EmployeeProfile $employee): JsonResponse
     {
         $this->authorize('employee:manage');
+        $actor = request()->user();
+
+        if (! $actor->hasAdminAccess()
+            && ! $actor->headedDepartments()->whereKey($employee->department_id)->exists()) {
+            abort(403, 'Department heads can only remove employees in their own department.');
+        }
 
         $employee->delete();
 

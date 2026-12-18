@@ -32,7 +32,7 @@ class DepartmentController extends Controller
 
     public function store(DepartmentStoreRequest $request): JsonResponse
     {
-        $this->authorize('employee:manage');
+        $this->authorize('department:manage');
 
         $department = Department::create($request->validated());
         $department->load('head.profile');
@@ -48,7 +48,7 @@ class DepartmentController extends Controller
 
     public function update(DepartmentUpdateRequest $request, Department $department): JsonResponse
     {
-        $this->authorize('employee:manage');
+        $this->authorize('department:manage');
         $department->update($request->validated());
         $department->load('head.profile');
         $department->loadCount([
