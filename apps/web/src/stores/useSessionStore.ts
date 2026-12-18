@@ -152,7 +152,11 @@ export function usePermissions() {
         canManageEmployees:
           isAdmin ||
           (isEmployee && state.currentUser.isDepartmentHead),
-        canManageDepartments: isAdmin,
+        canManageDepartments:
+          isAdmin ||
+          (isEmployee &&
+            state.currentUser.isDepartmentHead &&
+            state.currentUser.profile?.department.name === 'Human Resources'),
         canCreateAnnouncement: isAdmin || isEmployee,
         canPinAnnouncement: isAdmin,
         canDeleteAnyAnnouncement: isAdmin,

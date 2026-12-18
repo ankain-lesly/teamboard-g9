@@ -147,4 +147,39 @@ class DepartmentAndCategoryApiTest extends TestCase
         ], $this->authHeaders($admin))
             ->assertUnprocessable();
     }
+
+    public function test_hr_head_and_admin_can_assign_or_remove_department_heads_but_regular_employee_cannot(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $hrHead = User::factory()->create();
+        $regularEmployee = User::factory()->create();
+        $replacementHead = User::factory()->create();
+        $hrDepartment = Department::factory()->create([
+            'name' => 'Human Resources',
+            'head_id' => $hrHead->id,
+        ]);
+        $engineering = Department::factory()->create(['name' => 'Engineering']);
+
+        $this->patchJson("/api/v1/departments/{$engineering->id}", [
+            'head_id' => $replacementHead->id,
+        ], $this->authHeaders($hrHead))
+            ->assertOk()
+            ->assertJsonPath('data.head.id', $replacementHead->id);
+
+        $this->patchJson("/api/v1/departments/{$engineering->id}", [
+            'head_id' => null,
+        ], $this->authHeaders($admin))
+            ->assertOk()
+            ->assertJsonPath('data.head', null);
+
+        $this->patchJson("/api/v1/departments/{$engineering->id}", [
+            'head_id' => $replacementHead->id,
+        ], $this->authHeaders($regularEmployee))
+            ->assertForbidden();
+
+        $this->assertDatabaseHas('departments', [
+            'id' => $hrDepartment->id,
+            'head_id' => $hrHead->id,
+        ]);
+    }
 }

@@ -86,11 +86,14 @@ class DepartmentController extends Controller
             $headName = $department->head
                 ? (trim(($department->head->profile?->first_name ?? '').' '.($department->head->profile?->last_name ?? '')) ?: $department->head->email)
                 : 'Unassigned';
+            $removingHead = $department->head_id === null;
             ActivityLogger::log(
                 $request->user(),
                 $department->id,
-                'department.head_assigned',
-                ($request->user()->profile?->first_name ?? $request->user()->email).' assigned '.$headName.' as Head of '.$department->name,
+                $removingHead ? 'department.head_removed' : 'department.head_assigned',
+                $removingHead
+                    ? ($request->user()->profile?->first_name ?? $request->user()->email).' removed the Department Head assignment for '.$department->name
+                    : ($request->user()->profile?->first_name ?? $request->user()->email).' assigned '.$headName.' as Head of '.$department->name,
                 Department::class,
                 $department->id,
                 ['old_head_id' => $oldHeadId, 'new_head_id' => $department->head_id],

@@ -52,6 +52,7 @@ class DashboardApiTest extends TestCase
         $this->assertDatabaseCount('announcements', 9);
         $this->assertDatabaseCount('documents', 10);
         $this->assertDatabaseCount('feedback', 10);
+        $this->assertDatabaseCount('activity_logs', 19);
         $this->assertDatabaseMissing('departments', ['head_id' => null]);
     }
 }

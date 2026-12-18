@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Enums\UserRole;
+use App\Models\ActivityLog;
 use App\Models\Announcement;
 use App\Models\Department;
 use App\Models\Document;
@@ -49,7 +50,7 @@ class TeamBoardSeeder extends Seeder
                 [
                     'first_name' => 'Alex',
                     'last_name' => 'Morgan',
-                    'job_title' => 'Operations Administrator',
+                    'job_title' => 'Super Administrator',
                     'phone' => '+1-555-0100',
                     'department_id' => $departments['Operations']->id,
                 ],
@@ -122,7 +123,7 @@ class TeamBoardSeeder extends Seeder
         $additionalEmployees = [
             ['Ava', 'Stone', 'Marketing Specialist', 'Marketing'],
             ['Liam', 'Brown', 'Sales Manager', 'Sales'],
-            ['Mia', 'Green', 'People Partner', 'Human Resources'],
+            ['Mia', 'Green', 'Human Resources Department Head', 'Human Resources'],
             ['Noah', 'Gray', 'Financial Analyst', 'Finance'],
             ['Ella', 'White', 'Support Lead', 'Customer Support'],
             ['Ethan', 'Hall', 'Software Engineer', 'Engineering'],
@@ -311,5 +312,66 @@ class TeamBoardSeeder extends Seeder
                 ],
             );
         }
+
+        $activitySeeds = [
+            ['Engineering', 'employee@teamboard.test', 'event.created', 'Jordan Doe created event Engineering Sprint Planning'],
+            ['Engineering', 'employee@teamboard.test', 'announcement.created', 'Jordan Doe published Engineering Roadmap'],
+            ['Engineering', 'employee@teamboard.test', 'document.uploaded', 'Jordan Doe uploaded Engineering Architecture Guidelines'],
+            ['Human Resources', 'mia.green@teamboard.test', 'employee.created', 'Mia Green added Ruby Allen to Human Resources'],
+            ['Human Resources', 'mia.green@teamboard.test', 'department.head_assigned', 'Mia Green assigned Mia Green as Head of Human Resources'],
+            ['Human Resources', 'mia.green@teamboard.test', 'announcement.created', 'Mia Green published Human Resources Town Hall'],
+            ['Design', 'designer@teamboard.test', 'document.uploaded', 'Sam Lea uploaded Design Handoff Checklist'],
+            ['Design', 'designer@teamboard.test', 'event.created', 'Sam Lea created event Design Review'],
+            ['Operations', 'nora.lewis@teamboard.test', 'announcement.created', 'Nora Lewis published Operations Safety Notice'],
+            ['Operations', 'admin@teamboard.test', 'employee.updated', 'Alex Morgan updated Operations staffing'],
+            ['Sales', 'liam.brown@teamboard.test', 'document.uploaded', 'Liam Brown uploaded Sales Pricing Workbook'],
+            ['Sales', 'liam.brown@teamboard.test', 'announcement.created', 'Liam Brown published Sales Pipeline Review'],
+            ['Marketing', 'ava.stone@teamboard.test', 'announcement.pinned', 'Ava Stone pinned Marketing Campaign Launch'],
+            ['Marketing', 'ava.stone@teamboard.test', 'document.uploaded', 'Ava Stone uploaded Brand Asset Template'],
+            ['Finance', 'noah.gray@teamboard.test', 'document.uploaded', 'Noah Gray uploaded Monthly Finance Report'],
+            ['Finance', 'noah.gray@teamboard.test', 'announcement.created', 'Noah Gray published Finance Close Reminder'],
+            ['Customer Support', 'ella.white@teamboard.test', 'document.uploaded', 'Ella White uploaded Customer Support Escalation Guide'],
+            ['Customer Support', 'ella.white@teamboard.test', 'announcement.updated', 'Ella White updated Support Service Update'],
+        ];
+
+        foreach ($activitySeeds as $index => [$departmentName, $actorEmail, $action, $summary]) {
+            $department = $departments[$departmentName];
+            $actor = User::query()->where('email', $actorEmail)->first();
+
+            ActivityLog::query()->firstOrCreate(
+                ['summary' => $summary],
+                [
+                    'actor_id' => $actor?->id,
+                    'department_id' => $department->id,
+                    'action' => $action,
+                    'subject_type' => match (true) {
+                        str_starts_with($action, 'announcement.') => 'Announcement',
+                        str_starts_with($action, 'document.') => 'Document',
+                        str_starts_with($action, 'event.') => 'Event',
+                        str_starts_with($action, 'employee.') => 'EmployeeProfile',
+                        default => 'Department',
+                    },
+                    'subject_id' => null,
+                    'metadata' => null,
+                    'created_at' => now()->subMinutes(count($activitySeeds) - $index),
+                ],
+            );
+        }
+
+        ActivityLog::query()->firstOrCreate(
+            ['summary' => 'Alex Morgan assigned Mia Green as Head of Human Resources'],
+            [
+                'actor_id' => $admin?->id,
+                'department_id' => $departments['Human Resources']->id,
+                'action' => 'department.head_assigned',
+                'subject_type' => 'Department',
+                'subject_id' => $departments['Human Resources']->id,
+                'metadata' => [
+                    'old_head_id' => null,
+                    'new_head_id' => $departments['Human Resources']->head_id,
+                ],
+                'created_at' => now()->subHours(2),
+            ],
+        );
     }
 }

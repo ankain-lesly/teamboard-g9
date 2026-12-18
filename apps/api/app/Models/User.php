@@ -86,4 +86,15 @@ class User extends Authenticatable
         return $this->hasAdminAccess()
             || ($this->role === UserRole::EMPLOYEE && $this->isDepartmentHead());
     }
+
+    public function canManageDepartmentHeads(): bool
+    {
+        if ($this->hasAdminAccess()) {
+            return true;
+        }
+
+        return $this->headedDepartments()
+            ->where('name', 'Human Resources')
+            ->exists();
+    }
 }

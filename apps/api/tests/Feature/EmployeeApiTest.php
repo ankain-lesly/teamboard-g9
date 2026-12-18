@@ -201,6 +201,50 @@ class EmployeeApiTest extends TestCase
             ->assertForbidden();
     }
 
+    public function test_hr_head_can_create_users_and_admin_can_create_users_globally(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $hrHead = User::factory()->create();
+        $hrDepartment = Department::factory()->create([
+            'name' => 'Human Resources',
+            'head_id' => $hrHead->id,
+        ]);
+        $engineering = Department::factory()->create(['name' => 'Engineering']);
+
+        $this->postJson('/api/v1/employees', [
+            'email' => 'hr.created@teamboard.test',
+            'password' => 'TempPassword123!',
+            'role' => UserRole::EMPLOYEE->value,
+            'first_name' => 'HR',
+            'last_name' => 'Created',
+            'job_title' => 'HR Coordinator',
+            'department_id' => $hrDepartment->id,
+        ], $this->authHeaders($hrHead))
+            ->assertCreated();
+
+        $this->postJson('/api/v1/employees', [
+            'email' => 'admin.created@teamboard.test',
+            'password' => 'TempPassword123!',
+            'role' => UserRole::EMPLOYEE->value,
+            'first_name' => 'Admin',
+            'last_name' => 'Created',
+            'job_title' => 'Engineer',
+            'department_id' => $engineering->id,
+        ], $this->authHeaders($admin))
+            ->assertCreated();
+
+        $this->postJson('/api/v1/employees', [
+            'email' => 'blocked.hr@teamboard.test',
+            'password' => 'TempPassword123!',
+            'role' => UserRole::EMPLOYEE->value,
+            'first_name' => 'Blocked',
+            'last_name' => 'User',
+            'job_title' => 'Engineer',
+            'department_id' => $engineering->id,
+        ], $this->authHeaders($hrHead))
+            ->assertForbidden();
+    }
+
     public function test_viewer_has_read_only_access_to_employee_directory(): void
     {
         $viewer = User::factory()->viewer()->create();
