@@ -165,9 +165,23 @@ export function useLogoutMutation() {
 export function useSwitchRoleMutation() {
   const queryClient = useQueryClient();
   const switchRole = useSessionStore((s) => s.switchRole);
+  const currentUser = useSessionStore((s) => s.currentUser);
 
   return useMutation({
     mutationFn: async (nextRole: Role) => {
+      const allowedRoles =
+        currentUser.switchableRoles?.length
+          ? currentUser.switchableRoles
+          : currentUser.role === Role.ADMIN
+            ? [Role.ADMIN, Role.EMPLOYEE, Role.VIEWER]
+            : currentUser.role === Role.EMPLOYEE
+              ? [Role.EMPLOYEE, Role.VIEWER]
+              : [];
+      if (!allowedRoles.includes(nextRole)) {
+        throw new Error(
+          `Access denied: this account cannot switch to ${nextRole}.`
+        );
+      }
       switchRole(nextRole);
       return nextRole;
     },

@@ -58,6 +58,8 @@ class EventResource extends JsonResource
             ] : null,
             'attendees_count' => (int) ($this->attendees_count ?? 0),
             'is_going' => $this->isGoingFor($request->user()),
+            'is_assigned_to_me' => $this->isGoingFor($request->user()),
+            'is_created_by_me' => $request->user()?->id === $this->created_by_id,
             'can_manage' => $request->user()?->can('update', $this->resource) ?? false,
             'can_view_attendees' => $canViewAttendees,
             'attendees' => $attendees,

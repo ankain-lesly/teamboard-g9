@@ -34,6 +34,8 @@ export interface CompanyEvent {
   createdById: string;
   attendeesCount: number;
   isGoing: boolean;
+  isAssignedToMe: boolean;
+  isCreatedByMe: boolean;
   canManage: boolean;
   canViewAttendees: boolean;
   attendees: EventAttendee[];

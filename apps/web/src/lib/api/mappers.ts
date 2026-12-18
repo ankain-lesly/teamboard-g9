@@ -124,6 +124,8 @@ export interface ApiEvent {
   created_by_id: string;
   attendees_count?: number;
   is_going?: boolean;
+  is_assigned_to_me?: boolean;
+  is_created_by_me?: boolean;
   can_manage?: boolean;
   can_view_attendees?: boolean;
   attendees?: Array<{
@@ -354,6 +356,9 @@ export function mapEvent(raw: ApiEvent): CompanyEvent {
     createdById: raw.created_by_id,
     attendeesCount: raw.attendees_count ?? 0,
     isGoing: raw.is_going ?? false,
+    isAssignedToMe:
+      raw.is_assigned_to_me ?? raw.is_going ?? false,
+    isCreatedByMe: raw.is_created_by_me ?? false,
     canManage: raw.can_manage ?? false,
     canViewAttendees: raw.can_view_attendees ?? false,
     attendees: (raw.attendees ?? []).map((attendee) => ({

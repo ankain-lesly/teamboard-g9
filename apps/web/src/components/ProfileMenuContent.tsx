@@ -82,6 +82,13 @@ export function ProfileMenuContent({
           : [];
 
   function handleRoleChange(nextRole: string) {
+    if (!switchableRoles.includes(nextRole as Role)) {
+      showToast(
+        `Access denied: this account cannot switch to ${ROLE_LABELS[nextRole as Role] ?? nextRole}.`,
+        'info'
+      );
+      return;
+    }
     if (
       nextRole === Role.ADMIN ||
       nextRole === Role.EMPLOYEE ||
@@ -91,6 +98,14 @@ export function ProfileMenuContent({
         onSuccess: () => {
           showToast(`Switched preview role to ${ROLE_LABELS[nextRole]}`);
           onActionComplete?.();
+        },
+        onError: (error) => {
+          showToast(
+            error instanceof Error
+              ? error.message
+              : 'Access denied: this role cannot be selected.',
+            'info'
+          );
         },
       });
     }

@@ -346,8 +346,24 @@ export function EventsPage() {
             return (
               <article
                 key={event.id}
-                className="flex min-w-0 gap-4 rounded-[20px] border border-[var(--border-card)] bg-[var(--bg-card)] p-4 transition-colors hover:border-[var(--accent-blue)]/40 sm:p-5"
+                className={`relative flex min-w-0 gap-4 overflow-hidden rounded-[20px] border bg-[var(--bg-card)] p-4 transition-colors sm:p-5 ${
+                  event.isAssignedToMe || event.isCreatedByMe
+                    ? 'border-[var(--accent-blue)]/60 ring-1 ring-[var(--accent-blue)]/15'
+                    : 'border-[var(--border-card)] hover:border-[var(--accent-blue)]/40'
+                }`}
               >
+                {(event.isAssignedToMe || event.isCreatedByMe) && (
+                  <span
+                    aria-label={
+                      event.isCreatedByMe
+                        ? 'Created by you'
+                        : 'Assigned to you'
+                    }
+                    className="absolute right-0 top-0 h-16 w-16 overflow-hidden"
+                  >
+                    <span className="absolute right-[-29px] top-[10px] h-5 w-[90px] rotate-45 bg-[var(--accent-blue)]" />
+                  </span>
+                )}
                 <div className="flex h-[68px] w-[58px] shrink-0 flex-col items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]">
                   <span className="text-[10px] font-bold tracking-wide text-[var(--accent-blue)]">
                     {date.month}
@@ -360,6 +376,11 @@ export function EventsPage() {
                 <div className="min-w-0 flex-1">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
+                      {(event.isAssignedToMe || event.isCreatedByMe) && (
+                        <span className="mb-1 inline-flex items-center rounded-full border border-[var(--accent-blue)]/30 bg-[var(--accent-blue)]/10 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-[var(--accent-blue)]">
+                          {event.isCreatedByMe ? 'Created by you' : 'Assigned to you'}
+                        </span>
+                      )}
                       <p className="text-[11px] font-medium text-[var(--text-muted)]">
                         {date.weekday}
                         {event.department && ` · ${event.department.name}`}
