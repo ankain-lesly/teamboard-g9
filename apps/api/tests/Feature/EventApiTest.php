@@ -115,6 +115,35 @@ class EventApiTest extends TestCase
             ->assertJsonCount(3, 'data');
     }
 
+    public function test_partial_patch_updates_only_location_and_description(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $startsAt = now()->addDay()->startOfHour();
+        $event = Event::factory()->create([
+            'title' => 'Original Planning Event',
+            'description' => 'Original description',
+            'location' => 'Conference Room A',
+            'starts_at' => $startsAt,
+            'created_by_id' => $admin->id,
+        ]);
+
+        $this->patchJson("/api/v1/events/{$event->id}", [
+            'location' => 'Conference Room B',
+            'description' => 'Updated description',
+        ], $this->authHeaders($admin))
+            ->assertOk()
+            ->assertJsonPath('data.location', 'Conference Room B')
+            ->assertJsonPath('data.description', 'Updated description')
+            ->assertJsonPath('data.title', 'Original Planning Event');
+
+        $this->assertDatabaseHas('events', [
+            'id' => $event->id,
+            'title' => 'Original Planning Event',
+            'description' => 'Updated description',
+            'location' => 'Conference Room B',
+        ]);
+    }
+
     public function test_rsvp_status_updates_going_count_and_current_user_state(): void
     {
         $employee = User::factory()->create();

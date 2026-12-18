@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\EventRsvpRequest;
 use App\Http\Requests\Api\V1\EventStoreRequest;
+use App\Http\Requests\Api\V1\EventUpdateRequest;
 use App\Http\Resources\Api\V1\EventResource;
 use App\Models\Event;
 use App\Models\User;
@@ -99,7 +100,7 @@ class EventController extends Controller
             ->setStatusCode(200);
     }
 
-    public function update(EventStoreRequest $request, Event $event): JsonResponse
+    public function update(EventUpdateRequest $request, Event $event): JsonResponse
     {
         $this->authorize('update', $event);
         $oldTitle = $event->title;
