@@ -18,6 +18,8 @@ RESTful backend API for TeamBoard built with **Laravel 13**, **PHP 8.4+**, **Lar
 - `Announcement` (`title`, `content`, `is_pinned`, `author_id`, `department_id`)
 - `DocumentCategory` (`name`)
 - `Document` (`title`, `file_name`, `file_url`, `mime_type`, `file_size`, `category_id`, `uploaded_by_id`) — metadata-only JSON (client/object storage handles binary upload).
+- `Event` (`title`, `description`, `location`, `starts_at`, `ends_at`, `department_id`, `created_by_id`)
+- `EventRsvp` (`event_id`, `user_id`, `status`)
 
 ## RBAC & Ownership
 
@@ -40,6 +42,12 @@ Roles (`App\Enums\UserRole`): `admin`, `employee`, `viewer`.
 | **Announcements** | `GET/POST /announcements`, `GET/PUT/PATCH/DELETE /announcements/{announcement}`, `PATCH /announcements/{announcement}/pin` |
 | **Documents** | `GET/POST /documents`, `GET/DELETE /documents/{document}` |
 | **Document Categories** | `GET/POST /document-categories` |
+| **Events** | `GET/POST /events`, `GET/PATCH/DELETE /events/{event}`, `POST /events/{event}/rsvp` |
+
+Event updates accept partial payloads. `ends_at`, when supplied, must be equal
+to or later than `starts_at`. For attendee visibility and role rules, see
+[the RBAC specification](../../docs/rbac.md) and
+[the event and RSVP guide](../../docs/events.md).
 
 ## Local Development Setup
 

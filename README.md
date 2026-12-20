@@ -9,8 +9,9 @@ TeamBoard/
 ├── apps/
 │   ├── api/          # Laravel 13 REST API (PHP 8.4+, Sanctum, PostgreSQL, ULIDs)
 │   ├── blob/         # Hono service for Vercel Blob client uploads & deletion
+│   ├── mobile/       # Planned Expo + React Native iOS & Android application
 │   └── web/          # React 19 + Vite + TypeScript + Tailwind CSS v4 Web UI
-├── docs/             # Architecture & RBAC specifications
+├── docs/             # Setup, database, events, and RBAC specifications
 ├── .agents/          # Agent rules and planning artifacts
 ├── vercel.json       # Vercel Services production config (web + blob + api)
 ├── AGENTS.md         # Coding agent instructions and repo conventions
@@ -48,6 +49,14 @@ bun run dev # or: npm run dev
 
 - Local dev server: `http://localhost:3000`
 - Full Web docs: [apps/web/README.md](apps/web/README.md)
+
+### 3. Mobile application (`apps/mobile`, future)
+
+Native iOS and Android support is planned with Expo and React Native. The mobile
+application will consume the existing `/api/v1` endpoints and share its
+authentication, RBAC, and data contracts with the web client.
+
+- Planning and integration guide: [apps/mobile/README.md](apps/mobile/README.md)
 
 ## Roles & Seeded Demo Accounts
 

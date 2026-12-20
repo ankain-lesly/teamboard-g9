@@ -44,6 +44,13 @@ The dev server runs on `http://localhost:3000`.
 - `bun run lint` / `npm run lint` — Type-check with `tsc --noEmit`
 - `bun run clean` / `npm run clean` — Remove build artifacts
 
+## Authentication and Role Preview
+
+The web client persists the selected preview role in its session store. Preview
+switching is available only to real admins and employees, and the server remains
+the source of truth for every write operation. The API exposes
+`can_switch_roles` and `switchable_roles` from `GET /api/v1/auth/me`.
+
 ## Author & Repository
 
 - **Author:** Ankain Lesly ([@ankain-lesly](https://github.com/ankain-lesly))
