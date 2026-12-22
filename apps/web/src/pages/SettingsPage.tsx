@@ -120,9 +120,32 @@ export function SettingsPage() {
 
   function handleRoleSwitch(nextRole: Role) {
     if (nextRole === permissions.role) return;
+    const allowedRoles =
+      currentUser.switchableRoles?.length
+        ? currentUser.switchableRoles
+        : currentUser.role === Role.ADMIN
+          ? [Role.ADMIN, Role.EMPLOYEE, Role.VIEWER]
+          : currentUser.role === Role.EMPLOYEE
+            ? [Role.EMPLOYEE, Role.VIEWER]
+            : [];
+    if (!allowedRoles.includes(nextRole)) {
+      showToast(
+        `Access denied: your account is not permitted to switch to ${ROLE_CARDS.find((card) => card.role === nextRole)?.title ?? nextRole}.`,
+        'info'
+      );
+      return;
+    }
     switchRole.mutate(nextRole, {
       onSuccess: () => {
         showToast(`Preview role updated to ${nextRole}`);
+      },
+      onError: (error) => {
+        showToast(
+          error instanceof Error
+            ? error.message
+            : 'Access denied: this role cannot be selected.',
+          'info'
+        );
       },
     });
   }
@@ -377,14 +400,25 @@ export function SettingsPage() {
           <div className="mt-4 space-y-2.5">
             {ROLE_CARDS.map((card) => {
               const active = permissions.role === card.role;
+              const allowedRoles =
+                currentUser.switchableRoles?.length
+                  ? currentUser.switchableRoles
+                  : currentUser.role === Role.ADMIN
+                    ? [Role.ADMIN, Role.EMPLOYEE, Role.VIEWER]
+                    : currentUser.role === Role.EMPLOYEE
+                      ? [Role.EMPLOYEE, Role.VIEWER]
+                      : [];
+              const unauthorized = !allowedRoles.includes(card.role);
               return (
                 <button
                   key={card.role}
                   type="button"
                   onClick={() => handleRoleSwitch(card.role)}
-                  className={`flex w-full items-start justify-between gap-3 rounded-2xl border p-3.5 text-left transition-colors ${
+                  className={`relative flex w-full items-start justify-between gap-3 rounded-2xl border p-3.5 text-left transition-colors ${
                     active
                       ? 'border-[var(--accent-blue)] bg-[var(--accent-blue)]/10'
+                      : unauthorized
+                        ? 'border-destructive/20 bg-destructive/5 opacity-60'
                       : 'border-[var(--border-card)] bg-[var(--bg-elevated)] hover:border-[var(--accent-blue)]/40'
                   }`}
                 >

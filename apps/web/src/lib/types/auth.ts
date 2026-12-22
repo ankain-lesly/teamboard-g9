@@ -22,6 +22,8 @@ export interface AuthUser extends PublicUser {
   profile: EmployeeWithRelations | null;
   canCreateEvents: boolean;
   isDepartmentHead: boolean;
+  canSwitchRoles: boolean;
+  switchableRoles: Role[];
 }
 
 export interface RegisterPayload {

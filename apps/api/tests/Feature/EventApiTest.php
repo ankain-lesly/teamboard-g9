@@ -61,15 +61,32 @@ class EventApiTest extends TestCase
             $this->getJson('/api/v1/auth/me', $this->authHeaders($canCreate))
                 ->assertOk()
                 ->assertJsonPath('data.can_create_events', true)
-                ->assertJsonPath('data.is_department_head', $canCreate->id === $head->id);
+                ->assertJsonPath('data.is_department_head', $canCreate->id === $head->id)
+                ->assertJsonPath('data.can_switch_roles', true);
         }
 
-        foreach ([$employee, $viewer] as $cannotCreate) {
-            $this->getJson('/api/v1/auth/me', $this->authHeaders($cannotCreate))
-                ->assertOk()
-                ->assertJsonPath('data.can_create_events', false)
-                ->assertJsonPath('data.is_department_head', false);
-        }
+        $this->getJson('/api/v1/auth/me', $this->authHeaders($admin))
+            ->assertOk()
+            ->assertJsonPath('data.switchable_roles', ['admin', 'employee', 'viewer']);
+
+        $this->getJson('/api/v1/auth/me', $this->authHeaders($head))
+            ->assertOk()
+            ->assertJsonPath('data.switchable_roles', ['employee', 'viewer']);
+
+        $this->getJson('/api/v1/auth/me', $this->authHeaders($employee))
+            ->assertOk()
+            ->assertJsonPath('data.can_create_events', false)
+            ->assertJsonPath('data.is_department_head', false)
+            ->assertJsonPath('data.can_switch_roles', true)
+            ->assertJsonPath('data.switchable_roles.0', 'employee')
+            ->assertJsonPath('data.switchable_roles.1', 'viewer');
+
+        $this->getJson('/api/v1/auth/me', $this->authHeaders($viewer))
+            ->assertOk()
+            ->assertJsonPath('data.can_create_events', false)
+            ->assertJsonPath('data.is_department_head', false)
+            ->assertJsonPath('data.can_switch_roles', false)
+            ->assertJsonPath('data.switchable_roles', []);
     }
 
     public function test_event_index_filters_upcoming_past_department_and_search(): void
@@ -113,6 +130,82 @@ class EventApiTest extends TestCase
         $this->getJson('/api/v1/events?filter=all', $this->authHeaders($employee))
             ->assertOk()
             ->assertJsonCount(3, 'data');
+    }
+
+    public function test_attendee_visibility_is_limited_to_admins_and_own_department_heads(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $head = User::factory()->create();
+        $otherEmployee = User::factory()->create();
+        $viewer = User::factory()->viewer()->create();
+        $attendee = User::factory()->create();
+        $ownDepartment = Department::factory()->create(['head_id' => $head->id]);
+        $otherDepartment = Department::factory()->create();
+
+        $ownEvent = Event::factory()->create([
+            'department_id' => $ownDepartment->id,
+            'created_by_id' => $otherEmployee->id,
+        ]);
+        $ownEvent->attendees()->attach($attendee->id, ['status' => 'going']);
+
+        $this->getJson("/api/v1/events/{$ownEvent->id}", $this->authHeaders($admin))
+            ->assertOk()
+            ->assertJsonPath('data.can_view_attendees', true)
+            ->assertJsonCount(1, 'data.attendees')
+            ->assertJsonPath('data.attendees.0.id', $attendee->id);
+
+        $this->getJson("/api/v1/events/{$ownEvent->id}", $this->authHeaders($head))
+            ->assertOk()
+            ->assertJsonPath('data.can_view_attendees', true)
+            ->assertJsonCount(1, 'data.attendees');
+
+        $this->getJson("/api/v1/events/{$ownEvent->id}", $this->authHeaders($otherEmployee))
+            ->assertOk()
+            ->assertJsonPath('data.can_view_attendees', false)
+            ->assertJsonCount(0, 'data.attendees');
+
+        $this->getJson("/api/v1/events/{$ownEvent->id}", $this->authHeaders($viewer))
+            ->assertOk()
+            ->assertJsonPath('data.can_view_attendees', false)
+            ->assertJsonCount(0, 'data.attendees');
+
+        $otherEvent = Event::factory()->create([
+            'department_id' => $otherDepartment->id,
+            'created_by_id' => $otherEmployee->id,
+        ]);
+        $this->getJson("/api/v1/events/{$otherEvent->id}", $this->authHeaders($head))
+            ->assertOk()
+            ->assertJsonPath('data.can_view_attendees', false)
+            ->assertJsonCount(0, 'data.attendees');
+    }
+
+    public function test_partial_patch_updates_only_location_and_description(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $startsAt = now()->addDay()->startOfHour();
+        $event = Event::factory()->create([
+            'title' => 'Original Planning Event',
+            'description' => 'Original description',
+            'location' => 'Conference Room A',
+            'starts_at' => $startsAt,
+            'created_by_id' => $admin->id,
+        ]);
+
+        $this->patchJson("/api/v1/events/{$event->id}", [
+            'location' => 'Conference Room B',
+            'description' => 'Updated description',
+        ], $this->authHeaders($admin))
+            ->assertOk()
+            ->assertJsonPath('data.location', 'Conference Room B')
+            ->assertJsonPath('data.description', 'Updated description')
+            ->assertJsonPath('data.title', 'Original Planning Event');
+
+        $this->assertDatabaseHas('events', [
+            'id' => $event->id,
+            'title' => 'Original Planning Event',
+            'description' => 'Updated description',
+            'location' => 'Conference Room B',
+        ]);
     }
 
     public function test_rsvp_status_updates_going_count_and_current_user_state(): void

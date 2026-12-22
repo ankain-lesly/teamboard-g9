@@ -8,6 +8,7 @@ use App\Models\Document;
 use App\Models\DocumentCategory;
 use App\Models\EmployeeProfile;
 use App\Models\Feedback;
+use App\Models\Event;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Tests\TestCase;
@@ -53,6 +54,16 @@ class DashboardApiTest extends TestCase
         $this->assertDatabaseCount('documents', 10);
         $this->assertDatabaseCount('feedback', 10);
         $this->assertDatabaseCount('activity_logs', 20);
+        $this->assertDatabaseCount('events', 12);
+        $alex = User::where('email', 'admin@teamboard.test')->first();
+        $townHall = Event::where('title', 'Company Town Hall')->first();
+        $this->assertNotNull($alex);
+        $this->assertNotNull($townHall);
+        $this->assertDatabaseHas('event_rsvps', [
+            'event_id' => $townHall->id,
+            'user_id' => $alex->id,
+            'status' => 'going',
+        ]);
         $this->assertDatabaseMissing('departments', ['head_id' => null]);
     }
 }

@@ -13,6 +13,29 @@ class EventResource extends JsonResource
     {
         $department = $this->whenLoaded('department');
         $creator = $this->whenLoaded('creator');
+        $user = $request->user();
+        $canViewAttendees = false;
+
+        if ($user?->hasAdminAccess()) {
+            $canViewAttendees = true;
+        } elseif ($user?->isDepartmentHead()) {
+            $canViewAttendees = $department instanceof \App\Models\Department
+                && $user->headedDepartments()->whereKey($department->id)->exists();
+        }
+
+        $attendees = $canViewAttendees && $this->relationLoaded('attendees')
+            ? $this->attendees
+                ->filter(fn (\App\Models\User $attendee) => $attendee->pivot->status === 'going')
+                ->map(fn (\App\Models\User $attendee) => [
+                    'id' => $attendee->id,
+                    'full_name' => trim(($attendee->profile?->first_name ?? '').' '.($attendee->profile?->last_name ?? ''))
+                        ?: $attendee->email,
+                    'email' => $attendee->email,
+                    'avatar_url' => $attendee->profile?->avatar_url,
+                    'status' => $attendee->pivot->status,
+                ])
+                ->values()
+            : [];
 
         return [
             'id' => $this->id,
@@ -35,7 +58,11 @@ class EventResource extends JsonResource
             ] : null,
             'attendees_count' => (int) ($this->attendees_count ?? 0),
             'is_going' => $this->isGoingFor($request->user()),
+            'is_assigned_to_me' => $this->isGoingFor($request->user()),
+            'is_created_by_me' => $request->user()?->id === $this->created_by_id,
             'can_manage' => $request->user()?->can('update', $this->resource) ?? false,
+            'can_view_attendees' => $canViewAttendees,
+            'attendees' => $attendees,
             'created_by_id' => $this->created_by_id,
             'created_at' => $this->created_at?->toISOString(),
             'updated_at' => $this->updated_at?->toISOString(),
